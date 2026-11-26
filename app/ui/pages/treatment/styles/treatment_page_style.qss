@@ -1,5 +1,424 @@
-QFrame#TreatmentAssessmentFrame{
-    border: 1px solid #E2E8F0;
-    border-radius: 9px;
+QFrame#TreatmentPageFrame {
     background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 14px;
+}
+
+QFrame#BaselineSummaryBar,
+QFrame#TreatmentActionBar {
+    background-color: transparent;
+}
+
+QFrame#HairlineDivider {
+    background-color: #E4E4E7;
+    border: none;
+}
+
+/* Header */
+QLabel#HeaderEyebrow {
+    font-size: 9px;
+    font-weight: 700;
+    color: #71717A;
+    letter-spacing: 1.4px;
+}
+
+QLabel#HeaderTitle {
+    font-size: 19px;
+    font-weight: 700;
+    color: #09090B;
+}
+
+QLabel#HeaderSubtitle {
+    font-size: 11px;
+    color: #52525B;
+}
+
+QLabel#SampleRefPill {
+    background-color: #F4F4F5;
+    color: #09090B;
+    border: 1px solid #D4D4D8;
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+QLabel#TrialNumberPill {
+    background-color: #09090B;
+    color: #FFFFFF;
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+/* Top Baseline & Active Target Strip */
+QFrame#SummaryGroupBox {
+    background-color: #FAFAFA;
+    border: 1px solid #E4E4E7;
+    border-radius: 8px;
+}
+
+QFrame#SummaryDoseBox {
+    background-color: #09090B;
+    border-radius: 8px;
+}
+
+QLabel#SummaryGroupCaption {
+    font-size: 9px;
+    font-weight: 700;
+    color: #71717A;
+    letter-spacing: 1px;
+}
+
+QLabel#SummaryDoseCaption {
+    font-size: 9px;
+    font-weight: 700;
+    color: #A1A1AA;
+    letter-spacing: 1px;
+}
+
+QLabel#MiniMetricLabel {
+    font-size: 10px;
+    color: #71717A;
+}
+
+QLabel#MiniMetricValue {
+    font-size: 12px;
+    font-weight: 700;
+    color: #09090B;
+}
+
+QLabel#DoseMiniLabel {
+    font-size: 10px;
+    color: #A1A1AA;
+}
+
+QLabel#DoseMiniValue {
+    font-size: 13px;
+    font-weight: 700;
+    color: #FFFFFF;
+}
+
+/* Stage Cards (Idle / Treating / Coag Complete / Analyzing) */
+QFrame#StageOutlineCard {
+    background-color: #FAFAFA;
+    border: 1px solid #D4D4D8;
+    border-radius: 10px;
+}
+
+QFrame#StageMonolithCard {
+    background-color: #09090B;
+    border-radius: 10px;
+}
+
+QLabel#StageEyebrowLight {
+    font-size: 10px;
+    font-weight: 700;
+    color: #71717A;
+    letter-spacing: 1.2px;
+}
+
+QLabel#StageEyebrowDark {
+    font-size: 10px;
+    font-weight: 700;
+    color: #A1A1AA;
+    letter-spacing: 1.2px;
+}
+
+QLabel#StageTitleLight {
+    font-size: 18px;
+    font-weight: 700;
+    color: #09090B;
+}
+
+QLabel#StageTitleDark {
+    font-size: 18px;
+    font-weight: 700;
+    color: #FFFFFF;
+}
+
+QLabel#StageDescLight {
+    font-size: 12px;
+    color: #52525B;
+}
+
+QLabel#StageDescDark {
+    font-size: 12px;
+    color: #D4D4D8;
+}
+
+/* Results View: Left Hero Turbidity Card */
+QFrame#TurbidityHeroPassed {
+    background-color: #09090B;
+    border-radius: 10px;
+}
+
+QFrame#TurbidityHeroFailed {
+    background-color: #18181B;
+    border: 2px solid #EF4444;
+    border-radius: 10px;
+}
+
+QLabel#HeroTag {
+    font-size: 9px;
+    font-weight: 700;
+    color: #A1A1AA;
+    letter-spacing: 1.1px;
+}
+
+QLabel#BadgePassed {
+    background-color: #065F46;
+    color: #A7F3D0;
+    border-radius: 4px;
+    padding: 2px 7px;
+    font-size: 9px;
+    font-weight: 700;
+}
+
+QLabel#BadgeFailed {
+    background-color: #7F1D1D;
+    color: #FECACA;
+    border-radius: 4px;
+    padding: 2px 7px;
+    font-size: 9px;
+    font-weight: 700;
+}
+
+QLabel#HeroTurbidityValue {
+    font-size: 42px;
+    font-weight: 700;
+    color: #FFFFFF;
+}
+
+QLabel#HeroTurbidityUnit {
+    font-size: 14px;
+    font-weight: 500;
+    color: #E4E4E7;
+    padding-bottom: 6px;
+}
+
+QLabel#HeroReductionText {
+    font-size: 12px;
+    font-weight: 600;
+    color: #E4E4E7;
+}
+
+QFrame#HeroDivider {
+    background-color: #3F3F46;
+    border: none;
+}
+
+QLabel#HeroComparisonText {
+    font-size: 11px;
+    color: #A1A1AA;
+}
+
+/* Results View: Right 2x2 Sub-Parameter Tiles */
+QFrame#PostParamTile {
+    background-color: #FFFFFF;
+    border: 1px solid #D4D4D8;
+    border-radius: 8px;
+}
+
+QLabel#PostParamName {
+    font-size: 11px;
+    font-weight: 700;
+    color: #52525B;
+}
+
+QLabel#PostParamValue {
+    font-size: 22px;
+    font-weight: 700;
+    color: #09090B;
+}
+
+QLabel#PostParamUnit {
+    font-size: 10px;
+    font-weight: 600;
+    color: #71717A;
+}
+
+QFrame#AppliedTrialStrip {
+    background-color: #FAFAFA;
+    border: 1px solid #E4E4E7;
+    border-radius: 6px;
+}
+
+QLabel#AppliedTrialText {
+    font-size: 11px;
+    font-weight: 700;
+    color: #09090B;
+}
+
+QLabel#AppliedTrialSub {
+    font-size: 11px;
+    color: #71717A;
+}
+
+/* Bottom Action Bar & Chamber Confirmation */
+QFrame#ChamberConfirmBox {
+    background-color: #FAFAFA;
+    border: 1px solid #D4D4D8;
+    border-radius: 6px;
+}
+
+QFrame#ChamberConfirmBoxChecked {
+    background-color: #F4F4F5;
+    border: 1px solid #09090B;
+    border-radius: 6px;
+}
+
+QFrame#ChamberConfirmBoxWarning {
+    background-color: #FFFBEB;
+    border: 1px solid #F59E0B;
+    border-radius: 6px;
+}
+
+QLabel#ChamberLabelNormal {
+    font-size: 11px;
+    font-weight: 500;
+    color: #3F3F46;
+}
+
+QLabel#ChamberLabelChecked {
+    font-size: 11px;
+    font-weight: 600;
+    color: #09090B;
+}
+
+QLabel#ChamberLabelWarning {
+    font-size: 11px;
+    font-weight: 600;
+    color: #B45309;
+}
+
+QPushButton#PrimaryBlackBtn {
+    background-color: #09090B;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 6px;
+    padding: 0 16px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+QPushButton#PrimaryBlackBtn:hover {
+    background-color: #27272A;
+}
+
+QPushButton#SecondaryOutlineBtn {
+    background-color: #FFFFFF;
+    color: #09090B;
+    border: 1px solid #D4D4D8;
+    border-radius: 6px;
+    padding: 0 16px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+QPushButton#SecondaryOutlineBtn:hover {
+    background-color: #F4F4F5;
+}
+
+QPushButton#BusyDisabledBtn {
+    background-color: #3F3F46;
+    color: #E4E4E7;
+    border: none;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+QLabel#FinalizedBanner {
+    background-color: #F0FDF4;
+    color: #166534;
+    border: 1px solid #BBF7D0;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+/* Empty State */
+QLabel#EmptyTitle {
+    font-size: 18px;
+    font-weight: 700;
+    color: #09090B;
+}
+
+QLabel#EmptyDesc {
+    font-size: 12px;
+    color: #71717A;
+}
+
+/* Dosage Adjustment Modal */
+QDialog#AdjustDosageDialog {
+    background-color: #FFFFFF;
+}
+
+QFrame#ModalHeader,
+QFrame#ModalFooter {
+    background-color: #FAFAFA;
+    border-top: 1px solid #E4E4E7;
+    border-bottom: 1px solid #E4E4E7;
+}
+
+QLabel#ModalTitle {
+    font-size: 15px;
+    font-weight: 700;
+    color: #09090B;
+}
+
+QLabel#ModalDesc {
+    font-size: 12px;
+    color: #52525B;
+}
+
+QLabel#ModalFieldLabel {
+    font-size: 10px;
+    font-weight: 700;
+    color: #3F3F46;
+    letter-spacing: 0.8px;
+}
+
+QLineEdit#ModalDosageInput {
+    border: 1px solid #09090B;
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-size: 18px;
+    font-weight: 700;
+    color: #09090B;
+}
+
+QFrame#ModalPreviewBox {
+    background-color: #09090B;
+    border-radius: 6px;
+}
+
+QLabel#ModalPreviewLabel {
+    font-size: 11px;
+    color: #A1A1AA;
+}
+
+QLabel#ModalPreviewValue {
+    font-size: 14px;
+    font-weight: 700;
+    color: #FFFFFF;
+}
+
+QLabel#ModalErrorBanner {
+    background-color: #FEF2F2;
+    color: #B91C1C;
+    border: 1px solid #FECACA;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+QPushButton#ModalCloseBtn {
+    background-color: transparent;
+    border: none;
+    color: #71717A;
+    font-size: 14px;
 }

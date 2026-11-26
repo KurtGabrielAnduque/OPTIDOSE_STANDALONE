@@ -1,26 +1,268 @@
-from PySide6.QtWidgets import QFrame, QVBoxLayout
-from PySide6.QtCore import Qt, Signal, Slot
-from PySide6.QtWidgets import QLabel
-
 from pathlib import Path
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from app.mock_data.treatment_data import treatment_trials_mock
+from app.ui.pages.treatment.components.baseline_summary_bar import BaselineSummaryBar
+from app.ui.pages.treatment.components.dosage_adjustment_modal import DosageAdjustmentModal
+from app.ui.pages.treatment.components.treatment_action_bar import TreatmentActionBar
+from app.ui.pages.treatment.components.treatment_stage_view import TreatmentStageView
 
 
 class TreatmentPage(QFrame):
+    go_to_analysis_requested = Signal()
+    validation_session_saved = Signal(dict)
+
     def __init__(self):
         super().__init__()
-        # setup the parent container style
-        self.setObjectName('TreatmentAssessmentFrame')
+        self.setObjectName("TreatmentPageFrame")
 
-        main_container = QVBoxLayout(self)
+        self._validation_data: dict | None = None
+        self._trial_no = 1
+        self._current_dosage = 0.0
+        self._current_volume = 0.0
+        self._sample_volume = 1.0
+        self._stock_concentration = 2.0
+        self._latest_trial: dict | None = None
 
-        self.sample_label = QLabel('Treatment Assessment Page')
+        self._coag_timer = QTimer(self)
+        self._coag_timer.setSingleShot(True)
+        self._coag_timer.timeout.connect(self._on_coagulation_complete)
 
-        main_container.addWidget(self.sample_label)
+        self._assess_timer = QTimer(self)
+        self._assess_timer.setSingleShot(True)
+        self._assess_timer.timeout.connect(self._on_assessment_complete)
 
-        # load the qss
         self._load_style()
+        self._setup_ui()
 
     def _load_style(self) -> None:
-            qss_path = Path(__file__).parent / "styles" / "treatment_page_style.qss"
-            if qss_path.exists():
-                self.setStyleSheet(qss_path.read_text(encoding="utf-8"))
+        qss_path = Path(__file__).parent / "styles" / "treatment_page_style.qss"
+        if qss_path.exists():
+            self.setStyleSheet(qss_path.read_text(encoding="utf-8"))
+
+    def _setup_ui(self) -> None:
+        root = QVBoxLayout(self)
+        root.setContentsMargins(20, 14, 20, 14)
+        root.setSpacing(10)
+
+        self.root_stack = QStackedWidget()
+        self.empty_view = self._build_empty_state()
+        self.active_view = self._build_active_workspace()
+
+        self.root_stack.addWidget(self.empty_view)
+        self.root_stack.addWidget(self.active_view)
+        root.addWidget(self.root_stack)
+
+        self.root_stack.setCurrentWidget(self.empty_view)
+
+    def _build_empty_state(self) -> QFrame:
+        frame = QFrame()
+        layout = QVBoxLayout(frame)
+        layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.setSpacing(8)
+
+        eyebrow = QLabel("DOSAGE VALIDATION")
+        eyebrow.setObjectName("HeaderEyebrow")
+        eyebrow.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        title = QLabel("No Completed Raw-Water Analysis")
+        title.setObjectName("EmptyTitle")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        desc = QLabel(
+            "Complete a raw-water quality analysis and ML dosage prediction first\n"
+            "before running coagulation validation trials."
+        )
+        desc.setObjectName("EmptyDesc")
+        desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        go_btn = QPushButton("Go to Dosage Prediction")
+        go_btn.setObjectName("PrimaryBlackBtn")
+        go_btn.setFixedSize(200, 40)
+        go_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        go_btn.clicked.connect(self.go_to_analysis_requested.emit)
+
+        layout.addWidget(eyebrow)
+        layout.addWidget(title)
+        layout.addWidget(desc)
+        layout.addSpacing(8)
+        layout.addWidget(go_btn, alignment=Qt.AlignmentFlag.AlignCenter)
+        return frame
+
+    def _build_active_workspace(self) -> QWidget:
+        workspace = QWidget()
+        layout = QVBoxLayout(workspace)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(10)
+
+        # 1. Header Row
+        header_row = QHBoxLayout()
+        title_col = QVBoxLayout()
+        title_col.setSpacing(2)
+
+        eyebrow = QLabel("TREATMENT ASSESSMENT")
+        eyebrow.setObjectName("HeaderEyebrow")
+
+        title = QLabel("Coagulation Treatment & Dosage Validation")
+        title.setObjectName("HeaderTitle")
+
+        subtitle = QLabel("Execute automated jar-test coagulation and verify post-treatment turbidity (≤ 5.00 NTU).")
+        subtitle.setObjectName("HeaderSubtitle")
+
+        title_col.addWidget(eyebrow)
+        title_col.addWidget(title)
+        title_col.addWidget(subtitle)
+
+        # Right Sample & Trial Pills
+        pills_row = QHBoxLayout()
+        pills_row.setSpacing(8)
+        self.sample_pill = QLabel("SMPL-0001")
+        self.sample_pill.setObjectName("SampleRefPill")
+
+        self.trial_pill = QLabel("TRIAL 1")
+        self.trial_pill.setObjectName("TrialNumberPill")
+
+        pills_row.addWidget(self.sample_pill)
+        pills_row.addWidget(self.trial_pill)
+
+        header_row.addLayout(title_col)
+        header_row.addStretch()
+        header_row.addLayout(pills_row)
+        layout.addLayout(header_row)
+
+        top_div = QFrame()
+        top_div.setObjectName("HairlineDivider")
+        top_div.setFixedHeight(1)
+        layout.addWidget(top_div)
+
+        # 2. Compact Raw Water Baseline + Active Dosing Strip
+        self.summary_bar = BaselineSummaryBar()
+        layout.addWidget(self.summary_bar)
+
+        # 3. Center Stage Workspace
+        self.stage_view = TreatmentStageView()
+        layout.addWidget(self.stage_view, stretch=1)
+
+        # 4. Bottom Action Bar
+        bot_div = QFrame()
+        bot_div.setObjectName("HairlineDivider")
+        bot_div.setFixedHeight(1)
+        layout.addWidget(bot_div)
+
+        self.action_bar = TreatmentActionBar()
+        layout.addWidget(self.action_bar)
+
+        # Wire Signals
+        self.action_bar.start_coagulation_clicked.connect(self._handle_start_coagulation)
+        self.action_bar.start_assessment_clicked.connect(self._handle_start_assessment)
+        self.action_bar.adjust_dosage_clicked.connect(self._open_adjust_modal)
+        self.action_bar.save_results_clicked.connect(self._handle_save_results)
+
+        return workspace
+
+    def load_validation_data(self, prediction_data: dict) -> None:
+        """Called by MainWindow when transitioning from DosageRecommendationPage."""
+        self._coag_timer.stop()
+        self._assess_timer.stop()
+
+        self._validation_data = prediction_data
+        self._trial_no = 1
+        self._latest_trial = None
+
+        rec = prediction_data.get("recommendation", {})
+        conc = rec.get("concentration_configuration", {})
+
+        self._current_dosage = float(rec.get("predicted_dosage", 0.0))
+        self._current_volume = float(rec.get("volume_to_dispense", 0.0))
+        self._sample_volume = float(conc.get("sample_volume", 1.0))
+        self._stock_concentration = float(conc.get("stock_concentration", 2.0))
+
+        self.sample_pill.setText(prediction_data.get("sample_ref_number", "SMPL-0001"))
+        self.trial_pill.setText(f"TRIAL {self._trial_no}")
+        self.summary_bar.set_data(self._validation_data, self._current_dosage, self._current_volume)
+
+        self.stage_view.set_stage("idle")
+        self.action_bar.set_stage("idle")
+        self.root_stack.setCurrentWidget(self.active_view)
+
+    def _handle_start_coagulation(self) -> None:
+        if not self.action_bar.is_sample_secured():
+            self.action_bar.show_warning("Please secure the 1L raw-water sample in the chamber first.")
+            return
+
+        self.stage_view.set_stage("treating")
+        self.action_bar.set_stage("treating")
+        self._coag_timer.start(2000)  # Simulated coagulation duration for UI preview
+
+    def _on_coagulation_complete(self) -> None:
+        self.stage_view.set_stage("coagulation_complete")
+        self.action_bar.set_stage("coagulation_complete")
+
+    def _handle_start_assessment(self) -> None:
+        if not self.action_bar.is_sample_secured():
+            self.action_bar.show_warning("Please place the treated-water sample in the sensor chamber first.")
+            return
+
+        self.stage_view.set_stage("analyzing")
+        self.action_bar.set_stage("analyzing")
+        self._assess_timer.start(1500)  # Simulated treated-water sensor reading
+
+    def _on_assessment_complete(self) -> None:
+        # Use Trial 1 mock for first run, Trial 2 mock for retests
+        mock_idx = 0 if self._trial_no == 1 else 1
+        template = treatment_trials_mock[mock_idx]
+
+        self._latest_trial = {
+            **template,
+            "trial_no": self._trial_no,
+            "applied_dosage": self._current_dosage,
+            "applied_volume": self._current_volume,
+        }
+
+        initial_turb = float(self._validation_data.get("raw_water_quality", {}).get("turbidity", 0.0))
+        self.stage_view.set_stage("results", self._latest_trial, initial_turb)
+        self.action_bar.set_stage("results")
+
+    def _open_adjust_modal(self) -> None:
+        if not self._validation_data:
+            return
+        pred = float(self._validation_data.get("recommendation", {}).get("predicted_dosage", 0.0))
+        modal = DosageAdjustmentModal(
+            predicted_dosage=pred,
+            current_dosage=self._current_dosage,
+            sample_volume=self._sample_volume,
+            stock_concentration=self._stock_concentration,
+            parent=self,
+        )
+        modal.dosage_adjusted.connect(self._on_dosage_adjusted)
+        modal.exec()
+
+    def _on_dosage_adjusted(self, new_dosage: float, new_volume: float) -> None:
+        self._trial_no += 1
+        self._current_dosage = new_dosage
+        self._current_volume = new_volume
+
+        self.trial_pill.setText(f"TRIAL {self._trial_no}")
+        self.summary_bar.set_data(self._validation_data, self._current_dosage, self._current_volume)
+
+        # Fresh sample already confirmed in modal -> start coagulation directly
+        self.stage_view.set_stage("treating")
+        self.action_bar.set_stage("treating")
+        self._coag_timer.start(2000)
+
+    def _handle_save_results(self) -> None:
+        if self._validation_data and self._latest_trial:
+            self.action_bar.set_stage("validated")
+            self.validation_session_saved.emit({
+                "sample": self._validation_data,
+                "final_trial": self._latest_trial,
+            })
