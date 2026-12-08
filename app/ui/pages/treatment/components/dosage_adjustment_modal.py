@@ -38,27 +38,10 @@ class DosageAdjustmentModal(QDialog):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
 
-        # Header
-        header = QFrame()
-        header.setObjectName("ModalHeader")
-        h_layout = QHBoxLayout(header)
-        h_layout.setContentsMargins(20, 14, 20, 14)
-
-        title = QLabel("Adjust Coagulant Dosage")
-        title.setObjectName("ModalTitle")
-        close_btn = QPushButton("✕")
-        close_btn.setObjectName("ModalCloseBtn")
-        close_btn.setFixedSize(26, 26)
-        close_btn.clicked.connect(self.reject)
-
-        h_layout.addWidget(title)
-        h_layout.addStretch()
-        h_layout.addWidget(close_btn)
-        root.addWidget(header)
 
         # Body
         body = QVBoxLayout()
-        body.setContentsMargins(20, 16, 20, 16)
+        body.setContentsMargins(20, 16, 20, 60)
         body.setSpacing(12)
 
         desc = QLabel(
@@ -126,7 +109,7 @@ class DosageAdjustmentModal(QDialog):
         footer = QFrame()
         footer.setObjectName("ModalFooter")
         f_layout = QHBoxLayout(footer)
-        f_layout.setContentsMargins(20, 12, 20, 12)
+        f_layout.setContentsMargins(12, 12, 20, 0)
         f_layout.addStretch()
 
         cancel_btn = QPushButton("Cancel")

@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (
 )
 
 POST_PARAMS = [
-    ("pH", "ph", "—"),
+    ("pH", "pH", "—"),
     ("Conductivity", "conductivity", "µS/cm"),
     ("Temperature", "temperature", "°C"),
     ("Alkalinity", "alkalinity", "mg/L"),
@@ -25,6 +25,7 @@ class TreatmentStageView(QStackedWidget):
         self.setObjectName("TreatmentStageStack")
         self._post_tiles: dict[str, QLabel] = {}
 
+        # idle state
         self._page_idle = self._build_status_card(
             eyebrow="STAGE 1 · READY FOR JAR TEST",
             title="Awaiting Coagulation Sequence",
@@ -34,6 +35,9 @@ class TreatmentStageView(QStackedWidget):
             ),
             highlight=False,
         )
+
+        # when treating state after sending a signal to the esp32
+        # to perform coagulation treatment process
         self._page_treating = self._build_status_card(
             eyebrow="STAGE 1 · IN PROGRESS",
             title="Running Coagulation & Flocculation Sequence...",
@@ -43,6 +47,8 @@ class TreatmentStageView(QStackedWidget):
             ),
             highlight=True,
         )
+
+        # state coagulation_complete after esp 32 send a complete process to the service layer
         self._page_coag_done = self._build_status_card(
             eyebrow="STAGE 2 · POST-TREATMENT MEASUREMENT",
             title="Coagulation & Settling Complete",
@@ -52,17 +58,23 @@ class TreatmentStageView(QStackedWidget):
             ),
             highlight=False,
         )
+
+        # state analyzing after the service layer sends a signal to the esp32 to perform treatment assessment
+        # extracting clarified water using pump
         self._page_analyzing = self._build_status_card(
             eyebrow="STAGE 2 · MEASURING CLARIFIED WATER",
             title="Analyzing Post-Treatment Water Quality...",
             desc="Reading treated turbidity, pH, conductivity, temperature, and alkalinity sensors.",
             highlight=True,
         )
+
+        # state results after esp32 return the treatment assessment result
         self._page_results = self._build_results_view()
 
+        # following signals
         for page in (
-            self._page_idle,
-            self._page_treating,
+            self._page_idle, # default state 
+            self._page_treating, # si
             self._page_coag_done,
             self._page_analyzing,
             self._page_results,
@@ -102,7 +114,8 @@ class TreatmentStageView(QStackedWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(12)
 
-        # Left Hero Card: Final Turbidity + Reduction + Pass/Fail Criterion (<= 5.00 NTU)
+        # ======================================================================
+        # LEFT FRAME: HERO CARD FOR THE TURBIDITY 
         self.turbidity_hero = QFrame()
         self.turbidity_hero.setObjectName("TurbidityHeroPassed")
         self.turbidity_hero.setFixedWidth(265)
@@ -132,12 +145,13 @@ class TreatmentStageView(QStackedWidget):
         val_row.addStretch()
         hero_layout.addLayout(val_row)
 
-        self.reduction_lbl = QLabel("99.4% Turbidity Reduction")
-        self.reduction_lbl.setObjectName("HeroReductionText")
+        self.reduction_lbl = QLabel("99.4% Turbidity Reduction") # place holder
+        self.reduction_lbl.setObjectName("HeroReductionText") 
         hero_layout.addWidget(self.reduction_lbl)
 
         hero_layout.addStretch()
 
+        # fram to visualize the raw water turbidity to the resulting water turbidity
         divider = QFrame()
         divider.setObjectName("HeroDivider")
         divider.setFixedHeight(1)
@@ -149,7 +163,10 @@ class TreatmentStageView(QStackedWidget):
         hero_layout.addWidget(self.comparison_lbl)
 
         layout.addWidget(self.turbidity_hero)
+        # =================================================================
 
+        # =================================================================
+                # RIGHT FRAME : KPI CARDS FOR the other resulting water quality parameter
         # Right 2x2 Grid: Post-Treatment Sub-Parameters + Trial Summary
         right_col = QVBoxLayout()
         right_col.setSpacing(8)
@@ -166,6 +183,7 @@ class TreatmentStageView(QStackedWidget):
             name_lbl = QLabel(label)
             name_lbl.setObjectName("PostParamName")
 
+            # INPUT THE RESULTING POST WATER QUALITY VALUES
             val_lbl = QLabel("--")
             val_lbl.setObjectName("PostParamValue")
             self._post_tiles[key] = val_lbl
@@ -179,7 +197,9 @@ class TreatmentStageView(QStackedWidget):
             grid.addWidget(tile, idx // 2, idx % 2)
 
         right_col.addLayout(grid, stretch=1)
+        # =========================================
 
+        # ==========================================
         # Applied Dosage & Volume Footer Strip
         applied_bar = QFrame()
         applied_bar.setObjectName("AppliedTrialStrip")
@@ -198,8 +218,12 @@ class TreatmentStageView(QStackedWidget):
         right_col.addWidget(applied_bar)
 
         layout.addLayout(right_col, stretch=1)
+        # =========================================
+
+        # add to main container
         return container
 
+    # function to determine what frame to show base on the current status
     def set_stage(self, stage: str, trial: dict | None = None, initial_turbidity: float = 0.0) -> None:
         stage_map = {
             "idle": self._page_idle,
@@ -211,10 +235,12 @@ class TreatmentStageView(QStackedWidget):
         widget = stage_map.get(stage, self._page_idle)
         self.setCurrentWidget(widget)
 
+        # setup the resulting water quality result after finishing the
+        # extraction of clarified water
         if stage == "results" and trial:
-            rwq = trial.get("resulting_water_quality", {})
-            final_turb = float(rwq.get("turbidity", 0.0))
-            passed = final_turb <= 5.00
+            resulting_water_quality = trial.get("resulting_water_quality", {})
+            final_turb = float(resulting_water_quality.get("turbidity", 0.0))
+            passed = final_turb <= 5.00 # treshold for verification of the final turbidity
 
             self.turbidity_hero.setObjectName("TurbidityHeroPassed" if passed else "TurbidityHeroFailed")
             self.criterion_badge.setObjectName("BadgePassed" if passed else "BadgeFailed")
@@ -230,12 +256,12 @@ class TreatmentStageView(QStackedWidget):
             self.comparison_lbl.setText(f"Initial: {initial_turbidity:.2f} NTU  →  Final: {final_turb:.2f} NTU")
 
             for key, lbl in self._post_tiles.items():
-                val = rwq.get(key)
+                val = resulting_water_quality.get(key)
                 lbl.setText(f"{float(val):.2f}" if val is not None else "--")
 
             trial_no = trial.get("trial_no", 1)
             dosage = float(trial.get("applied_dosage", 0.0))
             vol = float(trial.get("applied_volume", 0.0))
             self.applied_summary_lbl.setText(
-                f"Trial {trial_no} Applied: {dosage:.2f} mg/L  ({vol:.2f} mL dispensed)"
+                f"Trial {trial_no + 1} Applied: {dosage:.2f} mg/L  ({vol:.2f} mL dispensed)"
             )

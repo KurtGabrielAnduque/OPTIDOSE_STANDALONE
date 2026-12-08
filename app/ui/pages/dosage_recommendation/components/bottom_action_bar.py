@@ -73,7 +73,7 @@ class BottomActionBar(QFrame):
         self.analyzing_btn.setFixedHeight(42)
         self.analyzing_btn.setEnabled(False)
 
-        # --- COMPLETE WIDGETS (Matches Figma Screenshot) ---
+        # --- COMPLETE WIDGETS ---
         self.reset_btn = QPushButton("Perform New Analysis")
         self.reset_btn.setObjectName("SecondaryOutlineBtn")
         self.reset_btn.setFixedHeight(42)

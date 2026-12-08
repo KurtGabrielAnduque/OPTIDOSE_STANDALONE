@@ -79,7 +79,7 @@ class TreatmentActionBar(QFrame):
         self.busy_btn.setEnabled(False)
 
         # Results State Buttons
-        self.adjust_btn = QPushButton("Adjust Dosage & Retest")
+        self.adjust_btn = QPushButton("Adjust Dosage and Retest")
         self.adjust_btn.setObjectName("SecondaryOutlineBtn")
         self.adjust_btn.setFixedHeight(42)
         self.adjust_btn.setCursor(Qt.CursorShape.PointingHandCursor)

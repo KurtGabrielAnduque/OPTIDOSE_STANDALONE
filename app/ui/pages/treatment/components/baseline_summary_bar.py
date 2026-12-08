@@ -1,4 +1,4 @@
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QVBoxLayout, QSizePolicy
 
 
 class BaselineSummaryBar(QFrame):
@@ -9,7 +9,7 @@ class BaselineSummaryBar(QFrame):
         self._setup_ui()
 
     def _setup_ui(self) -> None:
-        root = QHBoxLayout(self)
+        root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(10)
 
@@ -20,12 +20,12 @@ class BaselineSummaryBar(QFrame):
         raw_layout.setContentsMargins(12, 8, 12, 8)
         raw_layout.setSpacing(6)
 
-        raw_title = QLabel("RAW WATER BASELINE")
+        raw_title = QLabel("SUMMARY OF RAW WATER QUALITY")
         raw_title.setObjectName("SummaryGroupCaption")
         raw_layout.addWidget(raw_title)
 
         metrics_row = QHBoxLayout()
-        metrics_row.setSpacing(14)
+        metrics_row.setSpacing(8)
 
         baseline_specs = [
             ("Turbidity", "turbidity", "NTU"),
@@ -36,7 +36,9 @@ class BaselineSummaryBar(QFrame):
         ]
 
         for label, key, unit in baseline_specs:
-            cell = QVBoxLayout()
+            cell_frame = QFrame()
+            cell_frame.setObjectName('RawWaterParameterResult')
+            cell = QVBoxLayout(cell_frame)
             cell.setSpacing(1)
             lbl = QLabel(label)
             lbl.setObjectName("MiniMetricLabel")
@@ -45,7 +47,7 @@ class BaselineSummaryBar(QFrame):
             self._raw_value_labels[key] = val
             cell.addWidget(lbl)
             cell.addWidget(val)
-            metrics_row.addLayout(cell)
+            metrics_row.addWidget(cell_frame)
 
         raw_layout.addLayout(metrics_row)
 
@@ -61,7 +63,7 @@ class BaselineSummaryBar(QFrame):
         dose_layout.addWidget(dose_title)
 
         dose_row = QHBoxLayout()
-        dose_row.setSpacing(16)
+        dose_row.setSpacing(8)
 
         self.pred_val = self._add_dose_col(dose_row, "AI Predicted")
         self.curr_val = self._add_dose_col(dose_row, "Active Target")
@@ -73,7 +75,10 @@ class BaselineSummaryBar(QFrame):
         root.addWidget(dose_box, stretch=2)
 
     def _add_dose_col(self, parent_row: QHBoxLayout, title: str) -> QLabel:
-        col = QVBoxLayout()
+        col_frame = QFrame()
+        col_frame.setObjectName('DoseCondition')
+        col_frame.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        col = QVBoxLayout(col_frame)
         col.setSpacing(1)
         lbl = QLabel(title)
         lbl.setObjectName("DoseMiniLabel")
@@ -81,7 +86,7 @@ class BaselineSummaryBar(QFrame):
         val.setObjectName("DoseMiniValue")
         col.addWidget(lbl)
         col.addWidget(val)
-        parent_row.addLayout(col)
+        parent_row.addWidget(col_frame)
         return val
 
     def set_data(self, validation_data: dict, current_dosage: float, current_volume: float) -> None:

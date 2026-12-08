@@ -8,9 +8,18 @@ from PySide6.QtWidgets import (
     QStackedWidget,
     QVBoxLayout,
     QWidget,
+    QScrollArea,
+    QSizePolicy,
+    QLayout
 )
 
-from app.mock_data.treatment_data import treatment_trials_mock
+
+# for now import all the mock data
+from app.mock_data.treatment_data import final_data_for_prediction_page  # to show the result of the prediction
+from app.mock_data.treatment_data import initial_validation_data # mock data for simulation of intialization of treatment process
+from app.mock_data.treatment_data import validation_result_data # mock data for validating the result after the treatment process
+
+
 from app.ui.pages.treatment.components.baseline_summary_bar import BaselineSummaryBar
 from app.ui.pages.treatment.components.dosage_adjustment_modal import DosageAdjustmentModal
 from app.ui.pages.treatment.components.treatment_action_bar import TreatmentActionBar
@@ -64,6 +73,9 @@ class TreatmentPage(QFrame):
 
         self.root_stack.setCurrentWidget(self.empty_view)
 
+
+    # if the operator havent started the raw quality analysis or prediction
+    # we must show that they must perform that task first before proceeding here
     def _build_empty_state(self) -> QFrame:
         frame = QFrame()
         layout = QVBoxLayout(frame)
@@ -104,7 +116,7 @@ class TreatmentPage(QFrame):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
 
-        # 1. Header Row
+        #  Header Row
         header_row = QHBoxLayout()
         title_col = QVBoxLayout()
         title_col.setSpacing(2)
@@ -143,16 +155,64 @@ class TreatmentPage(QFrame):
         top_div.setObjectName("HairlineDivider")
         top_div.setFixedHeight(1)
         layout.addWidget(top_div)
+    
 
-        # 2. Compact Raw Water Baseline + Active Dosing Strip
+
+        main_content_scroll = QScrollArea()
+        main_content_scroll.setObjectName('ScrollableContent')
+
+        # make the scrollable area automatically resize it children objects and remove any styles
+        main_content_scroll.setWidgetResizable(True)
+        main_content_scroll.setFrameShape(QFrame.Shape.NoFrame)
+
+        # create a vertical kind of scroll bar
+        main_content_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+
+        # create a main Widget
+        scroll_content = QWidget()
+        scroll_content.setObjectName('TreatmentScrollableContent')
+
+        # set the layout
+        scroll_layout = QVBoxLayout(scroll_content)
+        scroll_layout.setContentsMargins(0, 0, 0, 0)
+        scroll_layout.setSpacing(10)
+
+        # let the layout itself determine its minimum size
+        scroll_layout.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
+
+        # =========================================
+        # get the raw water summary component
         self.summary_bar = BaselineSummaryBar()
-        layout.addWidget(self.summary_bar)
 
-        # 3. Center Stage Workspace
+        # flex 1
+        self.summary_bar.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Preferred
+        )
+
+        scroll_layout.addWidget(self.summary_bar) # add the widget to the layout 
+
+
+        # =============================================
+        # Center Stage WorkSpace Components
         self.stage_view = TreatmentStageView()
-        layout.addWidget(self.stage_view, stretch=1)
 
-        # 4. Bottom Action Bar
+        # flex
+        self.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Preferred
+        )
+
+        scroll_layout.addWidget(self.stage_view)
+
+        # add the treatment stage view and summary bar parent widget to the main scroll bar 
+        main_content_scroll.setWidget(scroll_content)
+
+        # add the scrollable are to the layout 
+
+        layout.addWidget(main_content_scroll, stretch=1)
+
+        # Bottom Action Bar
         bot_div = QFrame()
         bot_div.setObjectName("HairlineDivider")
         bot_div.setFixedHeight(1)
@@ -175,7 +235,7 @@ class TreatmentPage(QFrame):
         self._assess_timer.stop()
 
         self._validation_data = prediction_data
-        self._trial_no = 1
+        self._trial_no = 0
         self._latest_trial = None
 
         rec = prediction_data.get("recommendation", {})
@@ -186,8 +246,8 @@ class TreatmentPage(QFrame):
         self._sample_volume = float(conc.get("sample_volume", 1.0))
         self._stock_concentration = float(conc.get("stock_concentration", 2.0))
 
-        self.sample_pill.setText(prediction_data.get("sample_ref_number", "SMPL-0001"))
-        self.trial_pill.setText(f"TRIAL {self._trial_no}")
+        self.sample_pill.setText(prediction_data.get("sample_ref_number"))
+        self.trial_pill.setText(f"TRIAL {self._trial_no + 1}")
         self.summary_bar.set_data(self._validation_data, self._current_dosage, self._current_volume)
 
         self.stage_view.set_stage("idle")
@@ -217,9 +277,9 @@ class TreatmentPage(QFrame):
         self._assess_timer.start(1500)  # Simulated treated-water sensor reading
 
     def _on_assessment_complete(self) -> None:
-        # Use Trial 1 mock for first run, Trial 2 mock for retests
-        mock_idx = 0 if self._trial_no == 1 else 1
-        template = treatment_trials_mock[mock_idx]
+        trials = validation_result_data[0]["validation"]["validation_trials"]# Use Trial 1 mock for first run, Trial 2 mock for retests
+        mock_idx = self._trial_no
+        template = trials[mock_idx]
 
         self._latest_trial = {
             **template,
@@ -228,6 +288,7 @@ class TreatmentPage(QFrame):
             "applied_volume": self._current_volume,
         }
 
+        # send the result of the system along with signal
         initial_turb = float(self._validation_data.get("raw_water_quality", {}).get("turbidity", 0.0))
         self.stage_view.set_stage("results", self._latest_trial, initial_turb)
         self.action_bar.set_stage("results")
@@ -255,9 +316,9 @@ class TreatmentPage(QFrame):
         self.summary_bar.set_data(self._validation_data, self._current_dosage, self._current_volume)
 
         # Fresh sample already confirmed in modal -> start coagulation directly
-        self.stage_view.set_stage("treating")
-        self.action_bar.set_stage("treating")
-        self._coag_timer.start(2000)
+        self.stage_view.set_stage("idle")
+        self.action_bar.set_stage("idle")
+        
 
     def _handle_save_results(self) -> None:
         if self._validation_data and self._latest_trial:

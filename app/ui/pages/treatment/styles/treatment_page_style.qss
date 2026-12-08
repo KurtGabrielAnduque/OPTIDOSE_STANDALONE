@@ -1,7 +1,7 @@
 QFrame#TreatmentPageFrame {
     background-color: #FFFFFF;
     border: 1px solid #E2E8F0;
-    border-radius: 14px;
+    border-radius: 9px;
 }
 
 QFrame#BaselineSummaryBar,
@@ -13,6 +13,7 @@ QFrame#HairlineDivider {
     background-color: #E4E4E7;
     border: none;
 }
+
 
 /* Header */
 QLabel#HeaderEyebrow {
@@ -54,48 +55,61 @@ QLabel#TrialNumberPill {
 
 /* Top Baseline & Active Target Strip */
 QFrame#SummaryGroupBox {
-    background-color: #FAFAFA;
+    background-color: hsl(0, 0%, 100%);
     border: 1px solid #E4E4E7;
     border-radius: 8px;
 }
 
 QFrame#SummaryDoseBox {
-    background-color: #09090B;
+    background-color: #000000;
     border-radius: 8px;
 }
 
+QFrame#DoseCondition{
+    border: 1px solid white;
+    border-radius: 5px;
+
+}
+
 QLabel#SummaryGroupCaption {
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 700;
-    color: #71717A;
+    color: #000000;
     letter-spacing: 1px;
 }
 
 QLabel#SummaryDoseCaption {
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 700;
-    color: #A1A1AA;
+    color: #ffffff;
     letter-spacing: 1px;
 }
 
+QFrame#RawWaterParameterResult {
+    background-color: #ffffff;
+    border: 1px solid #404040;
+    border-radius: 5px;
+}
+
+
 QLabel#MiniMetricLabel {
-    font-size: 10px;
-    color: #71717A;
+    font-size: 12px;
+    color: #000000;
 }
 
 QLabel#MiniMetricValue {
-    font-size: 12px;
+    font-size: 15px;
     font-weight: 700;
     color: #09090B;
 }
 
 QLabel#DoseMiniLabel {
-    font-size: 10px;
-    color: #A1A1AA;
+    font-size: 11px;
+    color: #ffffff;
 }
 
 QLabel#DoseMiniValue {
-    font-size: 13px;
+    font-size: 24px;
     font-weight: 700;
     color: #FFFFFF;
 }
@@ -110,6 +124,10 @@ QFrame#StageOutlineCard {
 QFrame#StageMonolithCard {
     background-color: #09090B;
     border-radius: 10px;
+}
+
+QScrollArea#ScrollableContent, QWidget#TreatmentScrollableContent{
+    background-color: transparent;
 }
 
 QLabel#StageEyebrowLight {
@@ -205,13 +223,13 @@ QLabel#HeroReductionText {
 }
 
 QFrame#HeroDivider {
-    background-color: #3F3F46;
+    background-color: #ffffff;
     border: none;
 }
 
 QLabel#HeroComparisonText {
     font-size: 11px;
-    color: #A1A1AA;
+    color: #ffffff;
 }
 
 /* Results View: Right 2x2 Sub-Parameter Tiles */
@@ -356,18 +374,13 @@ QDialog#AdjustDosageDialog {
     background-color: #FFFFFF;
 }
 
-QFrame#ModalHeader,
+
 QFrame#ModalFooter {
     background-color: #FAFAFA;
     border-top: 1px solid #E4E4E7;
     border-bottom: 1px solid #E4E4E7;
 }
 
-QLabel#ModalTitle {
-    font-size: 15px;
-    font-weight: 700;
-    color: #09090B;
-}
 
 QLabel#ModalDesc {
     font-size: 12px;
@@ -414,11 +427,4 @@ QLabel#ModalErrorBanner {
     padding: 8px 10px;
     font-size: 11px;
     font-weight: 600;
-}
-
-QPushButton#ModalCloseBtn {
-    background-color: transparent;
-    border: none;
-    color: #71717A;
-    font-size: 14px;
 }
