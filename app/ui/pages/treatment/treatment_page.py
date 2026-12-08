@@ -50,6 +50,7 @@ class TreatmentPage(QFrame):
         # extraction time
         self._extraction_timer = QTimer(self)
         self._extraction_timer.setSingleShot(True)
+        self._extraction_timer.timeout.connect(self._on_extraction_complete)
 
         self._assess_timer = QTimer(self)
         self._assess_timer.setSingleShot(True)
@@ -241,7 +242,7 @@ class TreatmentPage(QFrame):
         """Called by MainWindow when transitioning from DosageRecommendationPage."""
         # stop all timer
         self._coag_timer.stop()
-        self._extraction_timer()
+        self._extraction_timer.stop()
         self._assess_timer.stop()
         
 
@@ -280,6 +281,7 @@ class TreatmentPage(QFrame):
         self.stage_view.set_stage("coagulation_complete")
         self.action_bar.set_stage("coagulation_complete")
 
+
     def _handle_start_assessment(self) -> None:
         if not self.action_bar.is_sample_secured():
             self.action_bar.show_warning("Please place the treated-water sample in the sensor chamber first.")
@@ -290,6 +292,7 @@ class TreatmentPage(QFrame):
         self.action_bar.set_stage("extracting")
         self._extraction_timer.start(2000)
 
+    def _on_extraction_complete(self) -> None:
         # assessment phase
         self.stage_view.set_stage("analyzing")
         self.action_bar.set_stage("analyzing")
