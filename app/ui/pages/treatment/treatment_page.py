@@ -358,7 +358,16 @@ class TreatmentPage(QFrame):
         self.stage_view.set_stage("idle")
         self.action_bar.set_stage("retest_idle")
         
-
+    # Future UPDATE:
+    # Prevent premature finalization display
+    # when the operator clicks Accept & Save Validated Results. (WRONG IN ORDER)
+    '''
+    Scenario that could fail the systemscenario:
+        1. Operator clicks Accept & Save.
+        2. UI displays "Validation Session Finalized & Saved".
+        3. Database encounters an error.
+        4. Nothing was actually saved.
+    '''
     def _handle_save_results(self) -> None:
         if self._validation_data and self._latest_trial:
             self.action_bar.set_stage("validated")
