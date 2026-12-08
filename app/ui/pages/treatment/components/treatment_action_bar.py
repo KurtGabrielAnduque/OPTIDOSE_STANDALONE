@@ -117,9 +117,9 @@ class TreatmentActionBar(QFrame):
 
         if self._current_stage == "coagulation_complete":
             self.toggle_lbl.setText(
-                "Treated-water sample secured in sensor chamber"
+                "Empty Jar is secured in the sensor Chamber"
                 if checked
-                else "Confirm clarified treated-water sample is placed in sensor chamber"
+                else "Confirm an empty jar is placed in the analysis chamber"
             )
         else:
             self.toggle_lbl.setText(
@@ -172,6 +172,10 @@ class TreatmentActionBar(QFrame):
             self._on_toggled(False)
             self.toggle_box.show()
             self.start_assess_btn.show()
+
+        elif stage == "extracting":
+                    self.busy_btn.setText("Extracting Clarfied Water...")
+                    self.busy_btn.show()
 
         elif stage == "analyzing":
             self.busy_btn.setText("Measuring Post-Treatment Water Quality...")

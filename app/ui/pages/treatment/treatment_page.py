@@ -42,13 +42,21 @@ class TreatmentPage(QFrame):
         self._alum_mass_g = 2.0
         self._latest_trial: dict | None = None
 
+        # simulation timer ============================================
         self._coag_timer = QTimer(self)
         self._coag_timer.setSingleShot(True)
         self._coag_timer.timeout.connect(self._on_coagulation_complete)
 
+        # extraction time
+        self._extraction_timer = QTimer(self)
+        self._extraction_timer.setSingleShot(True)
+
         self._assess_timer = QTimer(self)
         self._assess_timer.setSingleShot(True)
         self._assess_timer.timeout.connect(self._on_assessment_complete)
+
+
+        # ==============================================================
 
         self._load_style()
         self._setup_ui()
@@ -231,8 +239,11 @@ class TreatmentPage(QFrame):
 
     def load_validation_data(self, prediction_data: dict) -> None:
         """Called by MainWindow when transitioning from DosageRecommendationPage."""
+        # stop all timer
         self._coag_timer.stop()
+        self._extraction_timer()
         self._assess_timer.stop()
+        
 
         self._validation_data = prediction_data
         self._trial_no = 0
@@ -274,6 +285,12 @@ class TreatmentPage(QFrame):
             self.action_bar.show_warning("Please place the treated-water sample in the sensor chamber first.")
             return
 
+        # extraction phase
+        self.stage_view.set_stage("extracting")
+        self.action_bar.set_stage("extracting")
+        self._extraction_timer.start(2000)
+
+        # assessment phase
         self.stage_view.set_stage("analyzing")
         self.action_bar.set_stage("analyzing")
         self._assess_timer.start(1500)  # Simulated treated-water sensor reading

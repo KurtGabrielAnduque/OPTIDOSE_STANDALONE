@@ -53,16 +53,26 @@ class TreatmentStageView(QStackedWidget):
             eyebrow="STAGE 2 · POST-TREATMENT MEASUREMENT",
             title="Coagulation & Settling Complete",
             desc=(
-                "All mixing and settling phases have finished. Secure the clarified treated-water "
-                "sample in the sensor chamber before starting post-treatment assessment."
+                "All mixing and settling phases have finished."
+                "Please secure the an empty Jar for dispensing of the extracted clarified water"
+                "This process also perform the post treatment analysis after the extraction"
             ),
             highlight=False,
         )
 
-        # state analyzing after the service layer sends a signal to the esp32 to perform treatment assessment
-        # extracting clarified water using pump
+        # state extraction after the the operator start the treatment assessment button 
+        # service layer sends a signal to the esp32 to perform clarified water extraction
+        self._page_extracting = self._build_status_card(
+            eyebrow="STAGE 2.1 · MEASURING CLARIFIED WATER",
+            title="Extraction of the Clarified Water...",
+            desc="The system is currently extracting the clarified water",
+            highlight=True,
+        )
+
+        # state analyzing: after the extraction phase in the system the esp32 will just send a status of analyzing
+        # just to notify the user that its measuring the clarified water
         self._page_analyzing = self._build_status_card(
-            eyebrow="STAGE 2 · MEASURING CLARIFIED WATER",
+            eyebrow="STAGE 2.2 · MEASURING CLARIFIED WATER",
             title="Analyzing Post-Treatment Water Quality...",
             desc="Reading treated turbidity, pH, conductivity, temperature, and alkalinity sensors.",
             highlight=True,
@@ -76,6 +86,7 @@ class TreatmentStageView(QStackedWidget):
             self._page_idle, # default state 
             self._page_treating, # si
             self._page_coag_done,
+            self._page_extracting,
             self._page_analyzing,
             self._page_results,
         ):
@@ -229,9 +240,11 @@ class TreatmentStageView(QStackedWidget):
             "idle": self._page_idle,
             "treating": self._page_treating,
             "coagulation_complete": self._page_coag_done,
+            "extracting": self._page_extracting,
             "analyzing": self._page_analyzing,
             "results": self._page_results,
         }
+        
         widget = stage_map.get(stage, self._page_idle)
         self.setCurrentWidget(widget)
 
