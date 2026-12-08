@@ -65,7 +65,10 @@ class TreatmentStageView(QStackedWidget):
         self._page_extracting = self._build_status_card(
             eyebrow="STAGE 2.1 · MEASURING CLARIFIED WATER",
             title="Extraction of the Clarified Water...",
-            desc="The system is currently extracting the clarified water",
+            desc=(
+                "The system is transferring clarified water "
+                "from the treatment chamber to the sensor chamber."
+            ),
             highlight=True,
         )
 
@@ -74,7 +77,11 @@ class TreatmentStageView(QStackedWidget):
         self._page_analyzing = self._build_status_card(
             eyebrow="STAGE 2.2 · MEASURING CLARIFIED WATER",
             title="Analyzing Post-Treatment Water Quality...",
-            desc="Reading treated turbidity, pH, conductivity, temperature, and alkalinity sensors.",
+            desc=(
+                "Measuring treated-water turbidity, pH, "
+                "conductivity, and temperature. Alkalinity "
+                "will be estimated by the Python service."
+            ),
             highlight=True,
         )
 
@@ -244,7 +251,7 @@ class TreatmentStageView(QStackedWidget):
             "analyzing": self._page_analyzing,
             "results": self._page_results,
         }
-        
+
         widget = stage_map.get(stage, self._page_idle)
         self.setCurrentWidget(widget)
 

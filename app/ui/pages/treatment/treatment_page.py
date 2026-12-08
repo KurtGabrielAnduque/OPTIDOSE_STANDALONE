@@ -284,9 +284,9 @@ class TreatmentPage(QFrame):
 
     def _handle_start_assessment(self) -> None:
         if not self.action_bar.is_sample_secured():
-            self.action_bar.show_warning("Please place the treated-water sample in the sensor chamber first.")
+            self.action_bar.show_warning("Please place an empty jar for the transfer of the extracted clarified water.")
             return
-
+        # commands the esp32 to start the extraction process
         # extraction phase
         self.stage_view.set_stage("extracting")
         self.action_bar.set_stage("extracting")
@@ -294,6 +294,8 @@ class TreatmentPage(QFrame):
 
     def _on_extraction_complete(self) -> None:
         # assessment phase
+        # after the extraction process it will send a status of analyzing just notify the user that extraction is complete
+        # but it will continue it self to the assessment
         self.stage_view.set_stage("analyzing")
         self.action_bar.set_stage("analyzing")
         self._assess_timer.start(1500)  # Simulated treated-water sensor reading
