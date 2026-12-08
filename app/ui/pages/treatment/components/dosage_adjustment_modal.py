@@ -89,26 +89,6 @@ class DosageAdjustmentModal(QDialog):
         p_layout.addWidget(self.vol_preview_lbl)
         body.addWidget(preview_box)
 
-        # Fresh 1L Raw Water Sample Confirmation Toggle
-        self.ack_box = QFrame()
-        self.ack_box.setObjectName("ChamberConfirmBox")
-        self.ack_box.setCursor(Qt.CursorShape.PointingHandCursor)
-        ack_layout = QHBoxLayout(self.ack_box)
-        ack_layout.setContentsMargins(12, 10, 12, 10)
-        ack_layout.setSpacing(10)
-
-        self.ack_switch = ChamberToggle()
-        self.ack_switch.toggled.connect(self._on_ack_toggled)
-        self.ack_box.mousePressEvent = lambda _e: self.ack_switch.toggle()
-
-        self.ack_lbl = QLabel("Confirm a fresh 1L raw-water sample from the same source is secured")
-        self.ack_lbl.setObjectName("ChamberLabelNormal")
-        self.ack_lbl.setWordWrap(True)
-
-        ack_layout.addWidget(self.ack_switch)
-        ack_layout.addWidget(self.ack_lbl, stretch=1)
-        body.addWidget(self.ack_box)
-
         # Error Label
         self.error_lbl = QLabel()
         self.error_lbl.setObjectName("ModalErrorBanner")
@@ -140,7 +120,6 @@ class DosageAdjustmentModal(QDialog):
         f_layout.addWidget(apply_btn)
         root.addWidget(footer)
 
-        self._recalculate_volume()
 
     def _compute_volume(self, dosage: float) -> float:
         # Calculate prepared stock solution concentration (mg/L)
@@ -168,13 +147,6 @@ class DosageAdjustmentModal(QDialog):
             pass
         self.vol_preview_lbl.setText("-- mL")
 
-    def _on_ack_toggled(self, checked: bool) -> None:
-        self.error_lbl.hide()
-        self.ack_box.setObjectName("ChamberConfirmBoxChecked" if checked else "ChamberConfirmBox")
-        self.ack_lbl.setObjectName("ChamberLabelChecked" if checked else "ChamberLabelNormal")
-        for w in (self.ack_box, self.ack_lbl):
-            w.style().unpolish(w)
-            w.style().polish(w)
 
     def _handle_apply(self) -> None:
         try:
@@ -189,10 +161,10 @@ class DosageAdjustmentModal(QDialog):
             self.error_lbl.show()
             return
 
-        if not self.ack_switch.isChecked():
-            self.error_lbl.setText("Please confirm a fresh 1L raw-water sample is secured before retesting.")
-            self.error_lbl.show()
-            return
-
         self.dosage_adjusted.emit(dosage, self._compute_volume(dosage))
         self.accept()
+        self.dosage_input.textChanged.connect(self._on_dosage_changed)
+
+    def _on_dosage_changed(self) -> None:
+        self.error_lbl.hide()
+        self._recalculate_volume()

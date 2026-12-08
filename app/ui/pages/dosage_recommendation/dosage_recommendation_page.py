@@ -131,7 +131,7 @@ class DosageRecommendationPage(QFrame):
 
     def _handle_validate(self) -> None:
         if self._current_data:
-            self.validate_dosage_requested.emit(initial_validation_data)
+            self.validate_dosage_requested.emit(self._current_data)
 
     def _reset(self) -> None:
         self._analysis_timer.stop()

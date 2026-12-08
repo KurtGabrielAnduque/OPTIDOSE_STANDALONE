@@ -41,6 +41,7 @@ class TreatmentPage(QFrame):
         self._stock_solution_volume_l = 1.0
         self._alum_mass_g = 2.0
         self._latest_trial: dict | None = None
+        self._retest_pending = False
 
         # simulation timer ============================================
         self._coag_timer = QTimer(self)
@@ -247,7 +248,7 @@ class TreatmentPage(QFrame):
         
 
         self._validation_data = prediction_data
-        self._trial_no = 0
+        self._trial_no = 1
         self._latest_trial = None
 
         rec = prediction_data.get("recommendation", {})
@@ -261,7 +262,7 @@ class TreatmentPage(QFrame):
         self._alum_mass_g = float(conc.get("alum_mass_g", 2.0))
 
         self.sample_pill.setText(prediction_data.get("sample_ref_number"))
-        self.trial_pill.setText(f"TRIAL {self._trial_no + 1}")
+        self.trial_pill.setText(f"TRIAL {self._trial_no}")
         self.summary_bar.set_data(self._validation_data, self._current_dosage, self._current_volume)
 
         self.stage_view.set_stage("idle")
@@ -272,6 +273,13 @@ class TreatmentPage(QFrame):
         if not self.action_bar.is_sample_secured():
             self.action_bar.show_warning("Please secure the 1L raw-water sample in the chamber first.")
             return
+
+        # Increment only when the next trial is actually starting
+        if self._retest_pending:
+            self._trial_no += 1
+            self._retest_pending = False
+
+        self.trial_pill.setText(f"TRIAL {self._trial_no}")
 
         self.stage_view.set_stage("treating")
         self.action_bar.set_stage("treating")
@@ -302,7 +310,7 @@ class TreatmentPage(QFrame):
 
     def _on_assessment_complete(self) -> None:
         trials = validation_result_data[0]["validation"]["validation_trials"]# Use Trial 1 mock for first run, Trial 2 mock for retests
-        mock_idx = self._trial_no
+        mock_idx = self._trial_no - 1
         template = trials[mock_idx]
 
         self._latest_trial = {
@@ -336,16 +344,19 @@ class TreatmentPage(QFrame):
         modal.exec()
 
     def _on_dosage_adjusted(self, new_dosage: float, new_volume: float) -> None:
-        self._trial_no += 1
+        self._retest_pending = True
         self._current_dosage = new_dosage
         self._current_volume = new_volume
 
-        self.trial_pill.setText(f"TRIAL {self._trial_no}")
+        # Clear previous trial result
+        self._latest_trial = None
+
+        self.trial_pill.setText(f"TRIAL {self._trial_no }")
         self.summary_bar.set_data(self._validation_data, self._current_dosage, self._current_volume)
 
         # Fresh sample already confirmed in modal -> start coagulation directly
         self.stage_view.set_stage("idle")
-        self.action_bar.set_stage("idle")
+        self.action_bar.set_stage("retest_idle")
         
 
     def _handle_save_results(self) -> None:

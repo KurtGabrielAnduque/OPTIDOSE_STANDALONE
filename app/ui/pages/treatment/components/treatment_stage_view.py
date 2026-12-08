@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (
 )
 
 POST_PARAMS = [
-    ("pH", "pH", "—"),
+    ("pH", "ph", "—"),
     ("Conductivity", "conductivity", "µS/cm"),
     ("Temperature", "temperature", "°C"),
     ("Alkalinity", "alkalinity", "mg/L"),
@@ -283,5 +283,5 @@ class TreatmentStageView(QStackedWidget):
             dosage = float(trial.get("applied_dosage", 0.0))
             vol = float(trial.get("applied_volume", 0.0))
             self.applied_summary_lbl.setText(
-                f"Trial {trial_no + 1} Applied: {dosage:.2f} mg/L  ({vol:.2f} mL dispensed)"
+                f"Trial {trial_no} Applied: {dosage:.2f} mg/L  ({vol:.2f} mL dispensed)"
             )

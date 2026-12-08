@@ -121,11 +121,12 @@ class TreatmentActionBar(QFrame):
                 if checked
                 else "Confirm an empty jar is placed in the analysis chamber"
             )
-        else:
+
+        if self._current_stage in ("idle", "retest_idle"):
             self.toggle_lbl.setText(
-                "1L raw-water sample secured in treatment chamber"
+                "Fresh 1L raw-water sample secured"
                 if checked
-                else "Confirm 1L raw-water sample is secured in treatment chamber"
+                else "Confirm fresh 1L raw-water sample is secured"
             )
 
         for w in (self.toggle_box, self.toggle_lbl):
@@ -143,7 +144,7 @@ class TreatmentActionBar(QFrame):
     def is_sample_secured(self) -> bool:
         return self.chamber_switch.isChecked()
 
-    def set_stage(self, stage: str) -> None:
+    def set_stage(self, stage: str, trial_no: int | None = None) -> None:
         self._current_stage = stage
 
         for w in (
@@ -162,6 +163,14 @@ class TreatmentActionBar(QFrame):
             self._on_toggled(False)
             self.toggle_box.show()
             self.start_coag_btn.show()
+
+        # this must appear if the trial is greater than 1
+        elif stage == "retest_idle":
+            self.chamber_switch.setChecked(False)
+            self._on_toggled(False)
+            self.toggle_box.show()
+            self.start_coag_btn.show()
+            self.adjust_btn.show()
 
         elif stage == "treating":
             self.busy_btn.setText("Coagulation & Settling Sequence Running...")

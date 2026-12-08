@@ -107,7 +107,7 @@ validation_result_data = [
                     "applied_volume": 14,
                     "resulting_water_quality": {
                         "turbidity": 15.20,
-                        "pH": 6.0,
+                        "ph": 6.0,
                         "conductivity": 100,
                         "temperature": 25,
                         "alkalinity": 38,
@@ -121,7 +121,7 @@ validation_result_data = [
                     "applied_volume": 15,
                     "resulting_water_quality": {
                         "turbidity": 1.20,
-                        "pH": 5.9,
+                        "ph": 5.9,
                         "conductivity": 105,
                         "temperature": 25,
                         "alkalinity": 35,
