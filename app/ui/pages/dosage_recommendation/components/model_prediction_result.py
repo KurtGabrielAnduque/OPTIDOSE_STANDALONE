@@ -51,8 +51,8 @@ class ModelPredictionResult(QFrame):
         self.volume_val_lbl = QLabel("—— mL")
         self.volume_val_lbl.setObjectName("DispenseVolumeEmpty")
 
-        self.sample_vol_caption = QLabel("For 1 L of raw water")
-        self.sample_vol_caption.setObjectName("PredictionSubtext")
+        self.sample_concentration_caption = QLabel("Using the —— g/L stock Solution ")
+        self.sample_concentration_caption.setObjectName("PredictionSubtext")
 
         layout.addWidget(tag)
         layout.addWidget(chemical_lbl)
@@ -63,7 +63,7 @@ class ModelPredictionResult(QFrame):
         layout.addSpacing(10)
         layout.addWidget(dispense_caption)
         layout.addWidget(self.volume_val_lbl)
-        layout.addWidget(self.sample_vol_caption)
+        layout.addWidget(self.sample_concentration_caption)
         layout.addStretch()
 
     def set_prediction(self, data: dict | None) -> None:
@@ -72,16 +72,22 @@ class ModelPredictionResult(QFrame):
             self.dosage_val_lbl.setObjectName("DosageMainValueEmpty")
             self.volume_val_lbl.setText("—— mL")
             self.volume_val_lbl.setObjectName("DispenseVolumeEmpty")
-            self.sample_vol_caption.setText("For 1 L of raw water")
+            self.sample_concentration_caption.setText("Using the —— g/L stock Solution")
         else:
             rec = data["recommendation"]
             dosage = float(rec["predicted_dosage"])
             volume = float(rec["volume_to_dispense"])
-
+            # computation of the stock solution concentration
+            concentration = float(
+                                rec["concentration_configuration"]["alum_mass_g"] / 
+                                rec["concentration_configuration"]["stock_solution_volume_l"]
+                            )
+            
             self.dosage_val_lbl.setText(f"{dosage:.2f}")
             self.dosage_val_lbl.setObjectName("DosageMainValue")
             self.volume_val_lbl.setText(f"{volume:.2f} mL")
             self.volume_val_lbl.setObjectName("DispenseVolumeValue")
+            self.sample_concentration_caption.setText(f"Using the {concentration} g/L stock Solution")
 
         for widget in (self.dosage_val_lbl, self.volume_val_lbl):
             widget.style().unpolish(widget)

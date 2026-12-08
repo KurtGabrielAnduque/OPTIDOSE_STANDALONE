@@ -15,8 +15,8 @@ dosage_recommendation_payload = {
         "volume_to_dispense": 14.00,
         "concentration_configuration": {
             "id": 1,
-            "sample_volume": 1.00,
-            "stock_concentration": 2.00,
+            "stock_solution_volume_l": 1.00,
+            "alum_mass_g": 2.00,
         },
     },
     "status": "prediction_complete",

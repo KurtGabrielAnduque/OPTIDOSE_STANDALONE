@@ -19,8 +19,9 @@ class DosageAdjustmentModal(QDialog):
         self,
         predicted_dosage: float,
         current_dosage: float,
-        sample_volume: float,
-        stock_concentration: float,
+        raw_sample_volume_ml: float,
+        stock_solution_volume_l: float,
+        alum_mass_g: float,
         parent=None,
     ):
         super().__init__(parent)
@@ -29,8 +30,20 @@ class DosageAdjustmentModal(QDialog):
         self.setFixedWidth(440)
         self.setObjectName("AdjustDosageDialog")
 
-        self._sample_volume = sample_volume
-        self._stock_concentration = stock_concentration
+        # prepare the parameters for computation
+        self._raw_sample_volume_ml = raw_sample_volume_ml
+        self._stock_solution_volume_l = stock_solution_volume_l
+        self._alum_mass_g = alum_mass_g
+
+        # create a follow up catcher if the receive improper data
+
+        #========
+        
+        # function here in UI DIALOGBOX
+
+        #==============
+
+        # setup the UI
         self._setup_ui(predicted_dosage, current_dosage)
 
     def _setup_ui(self, predicted_dosage: float, current_dosage: float) -> None:
@@ -46,7 +59,7 @@ class DosageAdjustmentModal(QDialog):
 
         desc = QLabel(
             f"ML Model predicted {predicted_dosage:.2f} mg/L. Enter a new target dosage below; "
-            f"pump dispense volume recalculates automatically from your {self._stock_concentration:g} g/L stock."
+            f"pump dispense volume recalculates automatically from your {self._alum_mass_g:g} g/L stock."
         )
         desc.setObjectName("ModalDesc")
         desc.setWordWrap(True)
@@ -130,7 +143,20 @@ class DosageAdjustmentModal(QDialog):
         self._recalculate_volume()
 
     def _compute_volume(self, dosage: float) -> float:
-        return round((dosage * self._sample_volume) / self._stock_concentration, 2)
+        # Calculate prepared stock solution concentration (mg/L)
+        stock_concentration_mg_per_l = (self._alum_mass_g * 1000) / self._stock_solution_volume_l
+
+        # Convert raw-water treatment volume from mL to L
+        raw_sample_volume_l = (self._raw_sample_volume_ml / 1000)
+
+        # Calculate the required alum mass (mg)
+        required_alum_mass_mg = (dosage * raw_sample_volume_l)
+
+        # Calculate stock solution volume (L)
+        dispense_volume_l = (required_alum_mass_mg/ stock_concentration_mg_per_l)
+
+        # Convert L to mL
+        return round(dispense_volume_l * 1000, 2)
 
     def _recalculate_volume(self) -> None:
         try:

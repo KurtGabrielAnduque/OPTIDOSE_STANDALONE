@@ -4,9 +4,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QSizePol
 
 from app.mock_data.dosage_data import dosage_recommendation_payload
 from app.ui.pages.dosage_recommendation.components.bottom_action_bar import BottomActionBar
-from app.ui.pages.dosage_recommendation.components.model_prediction_result import (
-    ModelPredictionResult,
-)
+from app.ui.pages.dosage_recommendation.components.model_prediction_result import ModelPredictionResult
 from app.ui.pages.dosage_recommendation.components.parameter_table import ParameterTable
 from app.mock_data.treatment_data import initial_validation_data
 

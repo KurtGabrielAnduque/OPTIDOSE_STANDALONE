@@ -38,8 +38,8 @@ class TreatmentPage(QFrame):
         self._trial_no = 1
         self._current_dosage = 0.0
         self._current_volume = 0.0
-        self._sample_volume = 1.0
-        self._stock_concentration = 2.0
+        self._stock_solution_volume_l = 1.0
+        self._alum_mass_g = 2.0
         self._latest_trial: dict | None = None
 
         self._coag_timer = QTimer(self)
@@ -242,9 +242,11 @@ class TreatmentPage(QFrame):
         conc = rec.get("concentration_configuration", {})
 
         self._current_dosage = float(rec.get("predicted_dosage", 0.0))
-        self._current_volume = float(rec.get("volume_to_dispense", 0.0))
-        self._sample_volume = float(conc.get("sample_volume", 1.0))
-        self._stock_concentration = float(conc.get("stock_concentration", 2.0))
+        self._current_volume = float(rec.get("volume_to_dispense", 0.0)) # I think I will revisit this computation in other page
+        self._stock_solution_volume_l = float(conc.get("stock_solution_volume_l", 1.0))
+        # Add the additional parameter of raw water sample volume
+        self._raw_sample_volume_ml = 1000.0 # in ml
+        self._alum_mass_g = float(conc.get("alum_mass_g", 2.0))
 
         self.sample_pill.setText(prediction_data.get("sample_ref_number"))
         self.trial_pill.setText(f"TRIAL {self._trial_no + 1}")
@@ -297,13 +299,17 @@ class TreatmentPage(QFrame):
         if not self._validation_data:
             return
         pred = float(self._validation_data.get("recommendation", {}).get("predicted_dosage", 0.0))
+
+        # if the modal is opened send the following parameters for real time computation during adjustment
         modal = DosageAdjustmentModal(
-            predicted_dosage=pred,
-            current_dosage=self._current_dosage,
-            sample_volume=self._sample_volume,
-            stock_concentration=self._stock_concentration,
+            predicted_dosage = pred,
+            current_dosage = self._current_dosage,
+            raw_sample_volume_ml = self._raw_sample_volume_ml,
+            stock_solution_volume_l = self._stock_solution_volume_l,
+            alum_mass_g = self._alum_mass_g,
             parent=self,
         )
+
         modal.dosage_adjusted.connect(self._on_dosage_adjusted)
         modal.exec()
 

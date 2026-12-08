@@ -27,8 +27,8 @@ settings_payload = {
         "settling_duration": 960
     },
     "concentration_config": {
-        "sample_volume": "1.00",
-        "stock_concentration": "2.00"
+        "stock_solution_volume_l": "1.00", # volume of distilled water used in creating the stock solution
+        "alum_mass_g": "2.00" # amount of aluminum sulfate mixed in sample volume
     },
     "analysis_config": {
         "stirring_speed": 120,

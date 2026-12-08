@@ -370,8 +370,8 @@ class LabConfigModal(QDialog):
             settling_duration = self._parse_int(self.settling_dur_input, "Settling Duration")
 
             # 6. Stock Solution Configuration
-            sample_volume = self._parse_float(self.sample_vol_input, "Sample Volume")
-            stock_concentration = self._parse_float(self.stock_conc_input, "Stock Concentration")
+            stock_solution_volume_l = self._parse_float(self.sample_vol_input, "Sample Volume")
+            alum_mass_g = self._parse_float(self.stock_conc_input, "Stock Concentration")
 
         except ValueError as exc:
             self._show_error(str(exc))
@@ -388,8 +388,8 @@ class LabConfigModal(QDialog):
                 "settling_duration": settling_duration,
             },
             "concentration_config": {
-                "sample_volume": sample_volume,
-                "stock_concentration": stock_concentration,
+                "stock_solution_volume_l": stock_solution_volume_l,
+                "alum_mass_g": alum_mass_g,
             },
             "analysis_config": {
                 "stirring_speed": stirring_speed,

@@ -16,8 +16,8 @@ final_data_for_prediction_page = [
             "volume_to_dispense": 14,
             "concentration_configuration": {
                 "id": 1,
-                "sample_volume": 1,
-                "stock_concentration": 2,
+                "stock_solution_volume_l": 1,
+                "alum_mass_g": 2,
             },
         },
         "status": "prediction_complete",
@@ -42,8 +42,8 @@ initial_validation_data = {
         "volume_to_dispense": 14,
         "concentration_configuration": {
             "id": 1,
-            "sample_volume": 1,
-            "stock_concentration": 2,
+            "stock_solution_volume_l": 1,
+            "alum_mass_g": 2,
         },
     },
     "validation": {
@@ -83,8 +83,8 @@ validation_result_data = [
             "volume_to_dispense": 14,
             "concentration_configuration": {
                 "id": 1,
-                "sample_volume": 1,
-                "stock_concentration": 2,
+                "stock_solution_volume_l": 1,
+                "alum_mass_g": 2,
             },
         },
         "validation": {

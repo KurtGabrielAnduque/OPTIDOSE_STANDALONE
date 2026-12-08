@@ -124,7 +124,7 @@ class LabSettingsDisplay(QFrame):
         row = QHBoxLayout()
         row.setSpacing(12)
 
-        row.addWidget(KpiMetricBox("Sample Volume", conc["sample_volume"], "L", large=True))
-        row.addWidget(KpiMetricBox("Stock Concentration", conc["stock_concentration"], "g/L", large=True))
+        row.addWidget(KpiMetricBox("Sample Volume", conc["stock_solution_volume_l"], "L", large=True))
+        row.addWidget(KpiMetricBox("Stock Concentration", conc["alum_mass_g"], "g", large=True))
         layout.addLayout(row)
         return card
