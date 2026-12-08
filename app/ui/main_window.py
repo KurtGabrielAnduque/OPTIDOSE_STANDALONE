@@ -86,7 +86,7 @@ class MainWindow(QMainWindow):
     # after the raw water anaylsis process
     def _handle_validate_dosage(self, prediction_data: dict) -> None:
         # Merge the completed prediction payload with the initial validation structure
-        payload = initial_validation_data
+        payload = prediction_data
             # I think instead of passing the prediction data
             # its better if I pass the processed intial validation data
             # because it also contains a similar data as the prediciton data

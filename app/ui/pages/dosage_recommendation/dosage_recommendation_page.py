@@ -8,7 +8,7 @@ from app.ui.pages.dosage_recommendation.components.model_prediction_result impor
     ModelPredictionResult,
 )
 from app.ui.pages.dosage_recommendation.components.parameter_table import ParameterTable
-
+from app.mock_data.treatment_data import initial_validation_data
 
 
 class DosageRecommendationPage(QFrame):
@@ -133,7 +133,7 @@ class DosageRecommendationPage(QFrame):
 
     def _handle_validate(self) -> None:
         if self._current_data:
-            self.validate_dosage_requested.emit(self._current_data)
+            self.validate_dosage_requested.emit(initial_validation_data)
 
     def _reset(self) -> None:
         self._analysis_timer.stop()
