@@ -1,26 +1,148 @@
-from PySide6.QtWidgets import QFrame, QVBoxLayout
-from PySide6.QtCore import Qt, Signal, Slot
-from PySide6.QtWidgets import QLabel
-
 from pathlib import Path
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
+
+from app.mock_data.dashboard_data import history_dashboard_data
+from app.ui.pages.history.components.history_filter_bar import HistoryFilterBar
+from app.ui.pages.history.components.history_table import HistoryTable
+from app.ui.pages.history.components.history_detail_modal import HistoryDetailModal
+
 
 
 class HistoryPage(QFrame):
-    def __init__(self):
+    def __init__(self, records: list[dict] | None = None):
         super().__init__()
-        # setup parent frame style
-        self.setObjectName('HistoryFrame')
+        self.setObjectName("HistoryFrame")
+        self._records: list[dict] = list(records) if records is not None else list(history_dashboard_data)
 
-        main_container = QVBoxLayout(self)
-
-        self.sample_label = QLabel('History Page')
-
-        main_container.addWidget(self.sample_label)
-
-        # load the qss here
         self._load_style()
+        self._setup_ui()
+        self._apply_filters()
 
     def _load_style(self) -> None:
-            qss_path = Path(__file__).parent / "styles" / "history_page_style.qss"
-            if qss_path.exists():
-                self.setStyleSheet(qss_path.read_text(encoding="utf-8"))
+        qss_path = Path(__file__).parent / "styles" / "history_page_style.qss"
+        if qss_path.exists():
+            self.setStyleSheet(qss_path.read_text(encoding="utf-8"))
+
+    def _setup_ui(self) -> None:
+        root = QVBoxLayout(self)
+        root.setContentsMargins(20, 14, 20, 14)
+        root.setSpacing(10)
+
+        # 1. Header
+        root.addLayout(self._build_header())
+
+        top_divider = QFrame()
+        top_divider.setObjectName("HairlineDivider")
+        top_divider.setFixedHeight(1)
+        root.addWidget(top_divider)
+
+        # 2. Filter Bar (Today's Date, Search, NTU Range Modal, Date Picker)
+        self.filter_bar = HistoryFilterBar()
+        self.filter_bar.filters_changed.connect(self._apply_filters)
+        root.addWidget(self.filter_bar)
+
+        # 3. Records Table
+        self.history_table = HistoryTable()
+        self.history_table.record_selected.connect(self._open_detail_modal)
+        root.addWidget(self.history_table, stretch=1)
+
+        # 4. Compact Footer Bar
+        footer_row = QHBoxLayout()
+        self.count_lbl = QLabel("Showing 0 entries")
+        self.count_lbl.setObjectName("FooterCountLabel")
+
+        self.reset_filters_btn = QPushButton("Reset All Filters")
+        self.reset_filters_btn.setObjectName("ResetLinkBtn")
+        self.reset_filters_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.reset_filters_btn.clicked.connect(self.filter_bar.reset_all)
+        self.reset_filters_btn.hide()
+
+        footer_row.addWidget(self.count_lbl)
+        footer_row.addStretch()
+        footer_row.addWidget(self.reset_filters_btn)
+        root.addLayout(footer_row)
+
+    def _build_header(self) -> QVBoxLayout:
+        header = QVBoxLayout()
+        header.setSpacing(2)
+
+        eyebrow = QLabel("TREATMENT LOGS")
+        eyebrow.setObjectName("HeaderEyebrow")
+
+        title = QLabel("Water Treatment Activities History")
+        title.setObjectName("HeaderTitle")
+
+        subtitle = QLabel("Display, filter, or inspect completed water treatment validation records.")
+        subtitle.setObjectName("HeaderSubtitle")
+
+        header.addWidget(eyebrow)
+        header.addWidget(title)
+        header.addWidget(subtitle)
+        return header
+
+    def set_records(self, records: list[dict]) -> None:
+        self._records = list(records)
+        self._apply_filters()
+
+    def _apply_filters(self) -> None:
+        state = self.filter_bar.get_filter_state()
+        search = state["search"]
+        min_ntu = state["min_ntu"]
+        max_ntu = state["max_ntu"]
+        selected_date = state["date"]
+
+        has_active_filter = bool(search or min_ntu is not None or max_ntu is not None or selected_date)
+        self.reset_filters_btn.setVisible(has_active_filter)
+
+        filtered = []
+        for item in self._records:
+            val = item.get("validation", {})
+            trials = val.get("validation_trials", [])
+
+            # 1. Search filter (Sample ID or Status)
+            if search:
+                sample_id = item.get("sample_ref_number", "").lower()
+                status = val.get("overall_status", "").lower()
+
+                search = search.lower().strip()
+
+                for word in ["valid", "validated"]:
+                    if search in word:
+                        search = "validated"
+                        
+                for word in ["invalid", "notvalid", "not_valid", "non_valid"]:
+                    if search in word:
+                        search = "not_validated"
+
+
+                if search not in sample_id and search != status:
+                    continue
+
+            # 2. Date filter (YYYY-MM-DD prefix of validated_at)
+            if selected_date:
+                validated_at = val.get("validated_at") or ""
+                if not validated_at.startswith(selected_date):
+                    continue
+
+            # 3. Final Turbidity (NTU) Range filter
+            if min_ntu is not None or max_ntu is not None:
+                if not trials:
+                    continue
+                final_turb = trials[-1].get("resulting_water_quality", {}).get("turbidity")
+                if final_turb is None:
+                    continue
+                turb_val = float(final_turb)
+                if min_ntu is not None and turb_val < min_ntu:
+                    continue
+                if max_ntu is not None and turb_val > max_ntu:
+                    continue
+
+            filtered.append(item)
+
+        self.history_table.populate(filtered)
+        self.count_lbl.setText(f"Showing {len(filtered)} of {len(self._records)} entries")
+
+    def _open_detail_modal(self, record: dict) -> None:
+        modal = HistoryDetailModal(record, parent=self)
+        modal.exec()
