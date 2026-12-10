@@ -189,9 +189,9 @@ QLabel#StatusBadgeFailed {
 }
 
 QLabel#StatusBadgePending {
-    background-color: #F4F4F5;
-    color: #3F3F46;
-    border: 1px solid #D4D4D8;
+    background-color: #FEF2F2;
+    color: #991B1B;
+    border: 1px solid #FECACA;
     border-radius: 4px;
     padding: 2px 8px;
     font-size: 9px;

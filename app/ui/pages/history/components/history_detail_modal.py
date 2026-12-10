@@ -32,8 +32,12 @@ class HistoryDetailModal(QDialog):
         rec = record.get("recommendation", {})
         val = record.get("validation", {})
         proc = val.get("treatment_procedure_configuration", {})
+
+        # get the lates trial not search by index but rather searching using trial numbering 
+        # base on the given data. because SQL can behave differently even if we do ORDER
         trials = val.get("validation_trials", [])
-        final_rwq = trials[-1].get("resulting_water_quality", {}) if trials else {}
+        final_trial = max(trials, key= lambda trial : trial.get("trial_no",0), default=None)
+        final_rwq = final_trial.get("resulting_water_quality", {}) if trials else {}
 
         # --- HEADER ---
         header = QFrame()
@@ -53,8 +57,8 @@ class HistoryDetailModal(QDialog):
                           )
         sub_lbl1.setObjectName("ModalDesc")
 
-        sub_lbl2 = QLabel("<span style='font-weight: 700; color: #09090B;'> Lab Configuration Used: </span>"
-                          f" {proc.get('name', 'Standard Procedure')} (v{proc.get('version', '1.0')})")
+        sub_lbl2 = QLabel("<span style='font-weight: 700; color: #09090B;'> Operator Name: </span>"
+                          f" {proc.get('name', 'Standard Procedure')}")
         sub_lbl2.setObjectName("ModalDesc")
 
         title_col.addWidget(sample_lbl)

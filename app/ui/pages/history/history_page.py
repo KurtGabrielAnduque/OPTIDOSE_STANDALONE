@@ -129,7 +129,9 @@ class HistoryPage(QFrame):
             if min_ntu is not None or max_ntu is not None:
                 if not trials:
                     continue
-                final_turb = trials[-1].get("resulting_water_quality", {}).get("turbidity")
+
+                latest_trial = max(trials, key = lambda trial: trial.get("trial_no",0) , default=None)
+                final_turb = latest_trial.get("resulting_water_quality", {}).get("turbidity")
                 if final_turb is None:
                     continue
                 turb_val = float(final_turb)
