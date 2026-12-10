@@ -95,28 +95,30 @@ class HistoryPage(QFrame):
         has_active_filter = bool(search or min_ntu is not None or max_ntu is not None or selected_date)
         self.reset_filters_btn.setVisible(has_active_filter)
 
+
+        # prepare the search input before the loop happens
+        search = state["search"].strip().lower()
+        status_aliases = {
+            "valid": "validated",
+            "validated": "validated",
+            "invalid": "not_validated",
+            "not valid": "not_validated",
+        }
+        search_status = status_aliases.get(search)
+
         filtered = []
         for item in self._records:
             val = item.get("validation", {})
             trials = val.get("validation_trials", [])
+            sample_id = str(item.get("sample_ref_number") or "").lower()
+            status = str(val.get("overall_status") or "").lower()
 
             # 1. Search filter (Sample ID or Status)
             if search:
-                sample_id = item.get("sample_ref_number", "").lower()
-                status = val.get("overall_status", "").lower()
-
-                search = search.lower().strip()
-
-                for word in ["valid", "validated"]:
-                    if search in word:
-                        search = "validated"
-                        
-                for word in ["invalid", "notvalid", "not_valid", "non_valid"]:
-                    if search in word:
-                        search = "not_validated"
-
-
-                if search not in sample_id and search != status:
+                if search_status:
+                    if status != search_status:
+                        continue
+                elif search not in sample_id and search not in status:
                     continue
 
             # 2. Date filter (YYYY-MM-DD prefix of validated_at)

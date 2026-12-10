@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
 # (Header Label, Stretch Weight, Horizontal Alignment)
 COLUMN_SPECS = [
     ("Sample ID", 14, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-    ("Date Validated", 16, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+    ("Session Created", 16, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
     ("Raw NTU", 11, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
     ("Predicted Dose", 13, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignCenter),
     ("Validated Dose", 13, Qt.AlignmentFlag.AlignCenter),
@@ -23,7 +23,7 @@ COLUMN_SPECS = [
 
 COLUMN_SPECS_HEADER = [
     ("Sample ID", 7, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
-    ("Date Validated", 20, Qt.AlignmentFlag.AlignRight| Qt.AlignmentFlag.AlignVCenter),
+    ("Session Created", 20, Qt.AlignmentFlag.AlignRight| Qt.AlignmentFlag.AlignVCenter),
     ("Raw NTU", 15, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
     ("Predicted Dose", 14, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
     ("Validated Dose", 15, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
@@ -56,6 +56,8 @@ class HistoryRowButton(QPushButton):
         sample_id = self.record.get("sample_ref_number", "--")
         validated_at = self._format_timestamp(val.get("validated_at"))
         raw_ntu = f"{float(raw_wq.get('turbidity', 0)):.2f}"
+        raw_ntu = self.data_format(raw_wq.get("turbidity"), "NTU")
+
 
         pred_dose = rec.get("predicted_dosage")
         pred_str = f"{float(pred_dose):.2f} mg/L" if pred_dose is not None else "--"
@@ -71,7 +73,7 @@ class HistoryRowButton(QPushButton):
         final_ntu_str = "--"
         if trials:
             last_turb = trials[-1].get("resulting_water_quality", {}).get("turbidity")
-            if last_turb is not None:
+            if last_turb not in (None, ""):
                 final_ntu_str = f"{float(last_turb):.2f} NTU"
 
         status_raw = val.get("overall_status", "in_progress")
@@ -138,6 +140,18 @@ class HistoryRowButton(QPushButton):
         s_layout.addWidget(chevron)
         row.addWidget(status_box, stretch=COLUMN_SPECS[6][1])
 
+    # create a function to handle to reading presentation
+    def data_format(self, data, unit=""):
+        if data is None:
+            return "--"
+
+        try:
+            formatted = f"{float(data):.2f}"
+        except (TypeError, ValueError):
+            return "--"
+
+        return f"{formatted} {unit}".strip()
+
     @staticmethod
     def _format_timestamp(iso_str: str | None) -> str:
         if not iso_str:
@@ -147,6 +161,8 @@ class HistoryRowButton(QPushButton):
             return dt.strftime("%b %d, %Y · %I:%M %p")
         except ValueError:
             return iso_str
+
+    
 
 
 class HistoryTable(QFrame):
@@ -223,3 +239,5 @@ class HistoryTable(QFrame):
                 lambda _checked=False, rec=record: self.record_selected.emit(rec)
             )
             self.rows_layout.addWidget(row_btn)
+
+

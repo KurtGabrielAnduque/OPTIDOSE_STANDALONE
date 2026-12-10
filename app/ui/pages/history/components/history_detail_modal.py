@@ -52,7 +52,7 @@ class HistoryDetailModal(QDialog):
         sample_lbl.setObjectName("ModalTitle")
 
         ts_str = self._format_ts(val.get("validated_at"))
-        sub_lbl1 = QLabel("<span style='font-weight: 700; color: #09090B;'> Date Created: </span>"
+        sub_lbl1 = QLabel("<span style='font-weight: 700; color: #09090B;'> Date Session Started: </span>"
                           f" {ts_str}"
                           )
         sub_lbl1.setObjectName("ModalDesc")
@@ -96,8 +96,14 @@ class HistoryDetailModal(QDialog):
         
         
         raw_turb = float(raw_wq.get("turbidity", 0))
-        final_turb = float(final_rwq.get("turbidity", 0)) if final_rwq else 0.0
-        reduction = ((raw_turb - final_turb) / raw_turb * 100) if raw_turb > 0 and final_rwq else 0.0
+        raw_final_turb = final_rwq.get("turbidity") if final_rwq else None
+
+        try:
+            final_turb = float(raw_final_turb) if raw_final_turb not in (None, "") else None
+        except (ValueError, TypeError):
+            final_turb = None
+        
+        reduction = ((raw_turb - final_turb) / raw_turb * 100) if raw_turb > 0 and final_turb else 0.0
 
         kpi_strip = QFrame()
         kpi_strip.setObjectName("DetailMonolithStrip")
@@ -150,9 +156,9 @@ class HistoryDetailModal(QDialog):
         for r_idx, (name, raw_v, fin_v, unit) in enumerate(param_rows, start=1):
             n_lbl = QLabel(name)
             n_lbl.setObjectName("GridCellBold")
-            r_lbl = QLabel(f"{float(raw_v):.2f}" if raw_v is not None else "--")
+            r_lbl = QLabel(f"{float(raw_v):.2f}" if raw_v not in (None, "") else "--")
             r_lbl.setObjectName("GridCellNormal")
-            f_lbl = QLabel(f"{float(fin_v):.2f}" if fin_v is not None else "--")
+            f_lbl = QLabel(f"{float(fin_v):.2f}" if fin_v not in (None, "") else "--")
             f_lbl.setObjectName("GridCellBold")
             u_lbl = QLabel(unit)
             u_lbl.setObjectName("GridCellMuted")
@@ -187,7 +193,7 @@ class HistoryDetailModal(QDialog):
             t_rwq = t.get("resulting_water_quality", {})
             t_status = t.get("status", "pending")
             t_turb = t_rwq.get("turbidity")
-            t_turb_str = f"{float(t_turb):.2f} NTU" if t_turb is not None else "--"
+            t_turb_str = f"{float(t_turb):.2f} NTU" if t_turb not in (None, "") else "--"
 
             info_lbl = QLabel(
                 f"Trial {t.get('trial_no', '?')}   ·   "
