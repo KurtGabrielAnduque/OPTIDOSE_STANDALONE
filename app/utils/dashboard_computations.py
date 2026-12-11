@@ -205,8 +205,8 @@ def _get_turbidity_result(value: float | None) -> dict:
     if value is None:
         return {"label": "Awaiting result", "tone": "pending"}
     if value <= TURBIDITY_LIMIT:
-        return {"label": "Meets limit", "tone": "pass"}
-    return {"label": "Above limit", "tone": "fail"}
+        return {"label": "Passed", "tone": "pass"}
+    return {"label": "Failed", "tone": "fail"}
 
 
 def _create_session_row(session: dict) -> dict:

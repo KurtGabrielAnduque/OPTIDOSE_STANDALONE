@@ -54,7 +54,7 @@ class ModelPerformanceView(QWidget):
 
         kpi_specs = [
             ("firstTrialPassRate", "FIRST-TRIAL PASS RATE", "", "Success rate of OPTIDOSE Mahine Learning \nmodel in finding optimal dose"),
-            ("averageDoseDifference", "AVG DOSE DIFFERENCE", "mg/L", "Mean |validated − predicted|"),
+            ("averageDoseDifference", "AVG DOSE DIFFERENCE", "mg/L", "Mean |actual − predicted|"),
             ("averageTrialsPerSession", "AVG TRIALS / SESSION", "trials", "Model trial + retest trials"),
         ]
         for key, title, unit, desc in kpi_specs:
@@ -167,7 +167,13 @@ class ModelPerformanceView(QWidget):
         b_layout.addLayout(grid)
         b_layout.addStretch()
 
-        note_lbl = QLabel("Dose offset = validated − predicted dose (+ means higher validated dose).")
+        note_lbl = QLabel(
+                        "Dose offset represents the difference between the validated (actual) "
+                        "dosage and the model-predicted dosage.\n"
+                        "Dose offset = validated dose − predicted dose "
+                        "(+ indicates a higher actual dose; − indicates a lower actual dose)."
+                    )
+        
         note_lbl.setObjectName("CardSubtitle")
         note_lbl.setWordWrap(True)
         b_layout.addWidget(note_lbl)

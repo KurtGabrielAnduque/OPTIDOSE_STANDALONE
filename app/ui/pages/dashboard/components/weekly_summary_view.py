@@ -12,15 +12,25 @@ from PySide6.QtWidgets import (
 from app.utils.dashboard_computations import format_number
 
 WEEKLY_COLS = [
-    ("Sample Ref", 14, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-    ("Session Started", 25, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+    ("Sample Ref", 11, Qt.AlignmentFlag.AlignCenter | Qt.AlignmentFlag.AlignVCenter),
+    ("Session Started", 20, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
     ("Raw NTU", 11, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
     ("Applied Dose", 13, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
     ("Final NTU", 12, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
-    ("Trials", 9, Qt.AlignmentFlag.AlignCenter),
+    ("Trials", 6, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
     ("Result", 16, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
 ]
 
+
+WEEKLY_COLS_HEADER = [
+    ("Sample Ref", 0, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+    ("Session Started", 22, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
+    ("Raw NTU", 16, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
+    ("Applied Dose", 15, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
+    ("Final NTU", 12, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
+    ("Trials", 9, Qt.AlignmentFlag.AlignCenter),
+    ("Result", 15, Qt.AlignmentFlag.AlignCenter | Qt.AlignmentFlag.AlignVCenter),
+]
 
 class WeeklySessionSummaryView(QWidget):
     week_changed = Signal(str)
@@ -75,9 +85,9 @@ class WeeklySessionSummaryView(QWidget):
         h_layout.setContentsMargins(14, 0, 14, 0)
         h_layout.setSpacing(8)
 
-        for title, weight, align in WEEKLY_COLS:
+        for title, weight, align in WEEKLY_COLS_HEADER:
             lbl = QLabel(title)
-            lbl.setObjectName("MiniTableHeader")
+            lbl.setObjectName("MiniTableHeaderWeekly")
             lbl.setAlignment(align)
             h_layout.addWidget(lbl, stretch=weight)
 
