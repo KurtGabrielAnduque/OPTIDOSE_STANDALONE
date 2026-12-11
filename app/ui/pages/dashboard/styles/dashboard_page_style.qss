@@ -1,0 +1,190 @@
+QFrame#DashboardFrame {
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 9px;
+}
+
+QFrame#HairlineDivider {
+    background-color: #E4E4E7;
+    border: none;
+}
+
+/* Header */
+QLabel#HeaderEyebrow {
+    font-size: 9px;
+    font-weight: 700;
+    color: #71717A;
+    letter-spacing: 1.4px;
+}
+
+QLabel#HeaderTitle {
+    font-size: 19px;
+    font-weight: 700;
+    color: #09090B;
+}
+
+QLabel#HeaderSubtitle {
+    font-size: 11px;
+    color: #52525B;
+}
+
+/* Segmented Tabs */
+QFrame#SegmentedTabBar {
+    background-color: #F4F4F5;
+    border: 1px solid #E4E4E7;
+    border-radius: 8px;
+}
+
+QPushButton#SegmentTabBtn {
+    background-color: transparent;
+    border: none;
+    border-radius: 6px;
+    padding: 0 10px;
+    font-size: 10px;
+    font-weight: 600;
+    color: #52525B;
+}
+
+QPushButton#SegmentTabBtn:checked {
+    background-color: #09090B;
+    color: #FFFFFF;
+    font-weight: 600;
+}
+
+/* KPI Cards */
+QFrame#KpiStatCard {
+    background-color: #000000;
+    border: 1px solid #000000;
+    border-radius: 8px;
+}
+
+QLabel#KpiEyebrow {
+    font-size: 10px;
+    font-weight: 700;
+    color: #ffffff;
+    letter-spacing: 0.8px;
+}
+
+QLabel#KpiBigValue {
+    font-size: 20px;
+    font-weight: 700;
+    color: #ffffff;
+}
+
+QLabel#KpiUnitText {
+    font-size: 11px;
+    font-weight: 600;
+    color: #ffffff;
+    padding-bottom: 2px;
+}
+
+QLabel#KpiFootDesc {
+    font-size: 9px;
+    color: #ffffff;
+}
+
+/* Content Cards & Mini Tables */
+QFrame#AnalyticsCard {
+    background-color: #FFFFFF;
+    border: 1px solid #D4D4D8;
+    border-radius: 8px;
+}
+
+QLabel#CardTitle {
+    font-size: 14px;
+    font-weight: 700;
+    color: #09090B;
+}
+
+QLabel#CardSubtitle {
+    font-size: 11px;
+    color: #000000;
+}
+
+QLabel#MiniTableHeader {
+    font-size: 13px;
+    font-weight: 700;
+    color: #000000;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #E4E4E7;
+}
+
+QLabel#MiniCellLabel {
+    font-size: 11px;
+    color: #000000;
+}
+
+QLabel#MiniCellBold {
+    font-size: 11px;
+    font-weight: 700;
+    color: #000000;
+}
+
+QLabel#MiniCellMuted {
+    font-size: 11px;
+    color: #000000;
+}
+
+/* Weekly Section */
+QComboBox#WeekSelectorCombo {
+    background-color: #FFFFFF;
+    border: 1px solid #D4D4D8;
+    border-radius: 6px;
+    padding: 0 10px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #09090B;
+}
+
+QFrame#WeeklyHeaderBar {
+    background-color: #FAFAFA;
+    border-bottom: 1px solid #E4E4E7;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+}
+
+QFrame#WeeklyRowFrame {
+    background-color: #FFFFFF;
+    border-bottom: 1px solid #F4F4F5;
+}
+
+QLabel#BadgePass {
+    background-color: #ECFDF5;
+    color: #065F46;
+    border: 1px solid #A7F3D0;
+    border-radius: 4px;
+    padding: 2px 7px;
+    font-size: 9px;
+    font-weight: 700;
+}
+
+QLabel#BadgeFail {
+    background-color: #FEF2F2;
+    color: #991B1B;
+    border: 1px solid #FECACA;
+    border-radius: 4px;
+    padding: 2px 7px;
+    font-size: 9px;
+    font-weight: 700;
+}
+
+QLabel#BadgePending {
+    background-color: #F4F4F5;
+    color: #3F3F46;
+    border: 1px solid #D4D4D8;
+    border-radius: 4px;
+    padding: 2px 7px;
+    font-size: 9px;
+    font-weight: 700;
+}
+
+QWidget#ScrollContent, QWidget#ModelPerformanceScrollContent{
+    background-color: #FFFFFF;
+}
+
+QFrame#RowLabelContainer, QFrame#RowContainer{
+    background-color: #f7f6f6;
+    padding: 5px 7px;
+    border-radius: 6px;
+    border: 1px solid #232323;
+}   
