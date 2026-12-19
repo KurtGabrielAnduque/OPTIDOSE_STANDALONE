@@ -2,7 +2,8 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
-from app.mock_data.dashboard_data import history_dashboard_data
+
+from app.mock_data.history_data import history_dashboard_data
 from app.ui.pages.history.components.history_filter_bar import HistoryFilterBar
 from app.ui.pages.history.components.history_table import HistoryTable
 from app.ui.pages.history.components.history_detail_modal import HistoryDetailModal
@@ -121,10 +122,10 @@ class HistoryPage(QFrame):
                 elif search not in sample_id and search not in status:
                     continue
 
-            # 2. Date filter (YYYY-MM-DD prefix of validated_at)
+            # 2. Date filter (YYYY-MM-DD prefix of session_started_at)
             if selected_date:
-                validated_at = val.get("validated_at") or ""
-                if not validated_at.startswith(selected_date):
+                session_started_at = val.get("session_started_at") or ""
+                if not session_started_at.startswith(selected_date):
                     continue
 
             # 3. Final Turbidity (NTU) Range filter

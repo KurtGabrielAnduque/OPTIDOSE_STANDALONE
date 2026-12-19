@@ -1,8 +1,10 @@
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
 
 class ModelPredictionResult(QFrame):
+    advance_model_requested = Signal()
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("PredictionMonolithCard")
@@ -17,8 +19,8 @@ class ModelPredictionResult(QFrame):
         tag = QLabel("PREDICTED DOSAGE")
         tag.setObjectName("PredictionTag")
 
-        chemical_lbl = QLabel("Alum")
-        chemical_lbl.setObjectName("ChemicalTitle")
+        self.chemical_lbl = QLabel("Chemical: —")
+        self.chemical_lbl.setObjectName("ChemicalTitle")
 
         # Main Dosage Number + Unit inline
         dosage_row = QHBoxLayout()
@@ -36,8 +38,8 @@ class ModelPredictionResult(QFrame):
         dosage_row.addWidget(self.dosage_unit_lbl)
         dosage_row.addStretch()
 
-        model_caption = QLabel("Predicted by ML Model")
-        model_caption.setObjectName("PredictionSubtext")
+        self.model_caption = QLabel("Predicted by ML Model")
+        self.model_caption.setObjectName("PredictionSubtext")
 
         # Hairline Divider
         divider = QFrame()
@@ -51,13 +53,20 @@ class ModelPredictionResult(QFrame):
         self.volume_val_lbl = QLabel("—— mL")
         self.volume_val_lbl.setObjectName("DispenseVolumeEmpty")
 
-        self.sample_concentration_caption = QLabel("Using the —— g/L stock Solution ")
+        self.sample_concentration_caption = QLabel("Using the —— g/L stock solution")
         self.sample_concentration_caption.setObjectName("PredictionSubtext")
 
+        # Advance Model Modal Trigger
+        self.advance_model = QPushButton("ADVANCE MODEL")
+        self.advance_model.setObjectName("AdvanceModelStyle")
+        self.advance_model.setFixedHeight(30)
+        self.advance_model.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.advance_model.clicked.connect(self.advance_model_requested.emit)
+
         layout.addWidget(tag)
-        layout.addWidget(chemical_lbl)
+        layout.addWidget(self.chemical_lbl)
         layout.addLayout(dosage_row)
-        layout.addWidget(model_caption)
+        layout.addWidget(self.model_caption)
         layout.addSpacing(10)
         layout.addWidget(divider)
         layout.addSpacing(10)
@@ -65,29 +74,51 @@ class ModelPredictionResult(QFrame):
         layout.addWidget(self.volume_val_lbl)
         layout.addWidget(self.sample_concentration_caption)
         layout.addStretch()
+        layout.addWidget(self.advance_model)
 
     def set_prediction(self, data: dict | None) -> None:
         if not data or "recommendation" not in data:
+            self.chemical_lbl.setText("Chemical: —")
             self.dosage_val_lbl.setText("——")
             self.dosage_val_lbl.setObjectName("DosageMainValueEmpty")
             self.volume_val_lbl.setText("—— mL")
             self.volume_val_lbl.setObjectName("DispenseVolumeEmpty")
-            self.sample_concentration_caption.setText("Using the —— g/L stock Solution")
+            self.sample_concentration_caption.setText("Using the —— g/L stock solution")
+            self.model_caption.setText("Predicted by ML Model")
         else:
             rec = data["recommendation"]
             dosage = float(rec["predicted_dosage"])
             volume = float(rec["volume_to_dispense"])
-            # computation of the stock solution concentration
-            concentration = float(
-                                rec["concentration_configuration"]["alum_mass_g"] / 
-                                rec["concentration_configuration"]["stock_solution_volume_l"]
-                            )
-            
+
+            cfg = rec.get("concentration_configuration") or {}
+            mass_g = float(cfg.get("alum_mass_g", 0))
+            vol_l = float(cfg.get("stock_solution_volume_l", 0))
+            concentration = (mass_g / vol_l) if vol_l > 0 else None
+
+            treatment = rec.get("predicted_treatment")
+            if treatment == "ALUM":
+                self.chemical_lbl.setText("Chemical: Aluminum Sulfate")
+            elif treatment == "PACL":
+                self.chemical_lbl.setText("Chemical: PACL")
+            else:
+                self.chemical_lbl.setText("Chemical: —")
+
             self.dosage_val_lbl.setText(f"{dosage:.2f}")
             self.dosage_val_lbl.setObjectName("DosageMainValue")
             self.volume_val_lbl.setText(f"{volume:.2f} mL")
             self.volume_val_lbl.setObjectName("DispenseVolumeValue")
-            self.sample_concentration_caption.setText(f"Using the {concentration} g/L stock Solution")
+
+            if concentration is not None:
+                self.sample_concentration_caption.setText(
+                    f"Using the {concentration:.2f} g/L stock solution"
+                )
+            else:
+                self.sample_concentration_caption.setText("Using the —— g/L stock solution")
+
+            mode = data.get("prediction_mode", "standard")
+            self.model_caption.setText(
+                "Predicted by Advance Model" if mode == "advance" else "Predicted by ML Model"
+            )
 
         for widget in (self.dosage_val_lbl, self.volume_val_lbl):
             widget.style().unpolish(widget)

@@ -51,7 +51,7 @@ class HistoryDetailModal(QDialog):
         sample_lbl = QLabel(f"Sample {record.get('sample_ref_number', '--')}")
         sample_lbl.setObjectName("ModalTitle")
 
-        ts_str = self._format_ts(val.get("validated_at"))
+        ts_str = self._format_ts(val.get("session_started_at"))
         sub_lbl1 = QLabel("<span style='font-weight: 700; color: #09090B;'> Date Session Started: </span>"
                           f" {ts_str}"
                           )

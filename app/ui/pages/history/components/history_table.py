@@ -54,7 +54,7 @@ class HistoryRowButton(QPushButton):
         trials = val.get("validation_trials", [])
 
         sample_id = self.record.get("sample_ref_number", "--")
-        validated_at = self._format_timestamp(val.get("validated_at"))
+        session_started_at = self._format_timestamp(val.get("session_started_at"))
         raw_ntu = f"{float(raw_wq.get('turbidity', 0)):.2f}"
         raw_ntu = self.data_format(raw_wq.get("turbidity"), "NTU")
 
@@ -85,7 +85,7 @@ class HistoryRowButton(QPushButton):
         row.addWidget(lbl_id, stretch=COLUMN_SPECS[0][1])
 
         # Col 1: Date Validated
-        lbl_date = QLabel(validated_at)
+        lbl_date = QLabel(session_started_at)
         lbl_date.setObjectName("RowDateText")
         lbl_date.setAlignment(COLUMN_SPECS[1][2])
         row.addWidget(lbl_date, stretch=COLUMN_SPECS[1][1])

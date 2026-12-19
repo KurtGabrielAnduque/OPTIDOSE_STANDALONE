@@ -231,3 +231,125 @@ QPushButton#AnalyzingDisabledBtn {
     font-size: 12px;
     font-weight: 600;
 }
+
+QPushButton#AdvanceModelStyle{
+    background-color: #FFFFFF;
+    color:black;
+    font-weight: 600;
+}
+
+QPushButton#AdvanceModelStyle:hover{
+    background-color: #000000;
+    color:#FFFFFF;
+    font-weight: 700;
+    border:1px  solid white;
+    border-radius: 8px;
+
+}
+
+/* =========================================== */
+/* Advance Model Button inside Dark Monolith Card */
+QPushButton#AdvanceModelStyle {
+    background-color: #18181B;
+    color: #FFFFFF;
+    border: 1px solid #3F3F46;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+}
+
+QPushButton#AdvanceModelStyle:hover {
+    background-color: #FFFFFF;
+    color: #09090B;
+    border-color: #FFFFFF;
+}
+
+QPushButton#AdvanceModelStyle:pressed {
+    background-color: #E4E4E7;
+    color: #09090B;
+}
+
+/* Advance Model Modal */
+QDialog#AdvanceModelDialog {
+    background-color: #FFFFFF;
+}
+
+QFrame#ModalHeader,
+QFrame#ModalFooter {
+    background-color: #FAFAFA;
+    border-top: 1px solid #E4E4E7;
+    border-bottom: 1px solid #E4E4E7;
+}
+
+QLabel#ModalTitle {
+    font-size: 14px;
+    font-weight: 700;
+    color: #09090B;
+}
+
+QLabel#ModalDesc {
+    font-size: 11px;
+    color: #52525B;
+}
+
+QLabel#ModalFieldLabel {
+    font-size: 9px;
+    font-weight: 700;
+    color: #3F3F46;
+    letter-spacing: 0.8px;
+}
+
+QLineEdit#ModalParamInput {
+    background-color: #FAFAFA;
+    border: 1px solid #D4D4D8;
+    border-radius: 6px;
+    padding: 0 10px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #09090B;
+}
+
+QLineEdit#ModalParamInput:focus {
+    background-color: #FFFFFF;
+    border: 1px solid #09090B;
+}
+
+QPushButton#PrimaryBlackBtn {
+    background-color: #09090B;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 6px;
+    padding: 0 16px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+QPushButton#SecondaryOutlineBtn {
+    background-color: #FFFFFF;
+    color: #09090B;
+    border: 1px solid #D4D4D8;
+    border-radius: 6px;
+    padding: 0 14px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+QLabel#ModalErrorBanner {
+    background-color: #FEF2F2;
+    color: #B91C1C;
+    border: 1px solid #FECACA;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+QPushButton#ModalCloseBtn {
+    background: transparent;
+    border: none;
+    color: #71717A;
+    font-size: 14px;
+}
+
+

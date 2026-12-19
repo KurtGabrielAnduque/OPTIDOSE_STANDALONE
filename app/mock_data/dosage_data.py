@@ -11,6 +11,7 @@ dosage_recommendation_payload = {
     },
     "recommendation": {
         "id": 1,
+        "predicted_treatment":"PACL", # or PACL
         "predicted_dosage": 28.00,
         "volume_to_dispense": 14.00,
         "concentration_configuration": {

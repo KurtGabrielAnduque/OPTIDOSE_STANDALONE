@@ -6,6 +6,7 @@ from app.mock_data.dosage_data import dosage_recommendation_payload
 from app.ui.pages.dosage_recommendation.components.bottom_action_bar import BottomActionBar
 from app.ui.pages.dosage_recommendation.components.model_prediction_result import ModelPredictionResult
 from app.ui.pages.dosage_recommendation.components.parameter_table import ParameterTable
+from app.ui.pages.dosage_recommendation.components.advance_model_modal import AdvanceModelModal
 from app.mock_data.treatment_data import initial_validation_data
 
 
@@ -81,6 +82,7 @@ class DosageRecommendationPage(QFrame):
         self.action_bar.start_clicked.connect(self._handle_start_analysis)
         self.action_bar.reset_clicked.connect(self._reset)
         self.action_bar.validate_clicked.connect(self._handle_validate)
+        self.prediction_panel.advance_model_requested.connect(self._open_advance_model_modal)
 
     def _build_header(self) -> QVBoxLayout:
         header = QVBoxLayout()
@@ -139,3 +141,30 @@ class DosageRecommendationPage(QFrame):
         self.parameter_table.set_state("idle")
         self.prediction_panel.set_prediction(None)
         self.action_bar.set_state("idle")
+
+    #========================================================================
+
+    def _open_advance_model_modal(self) -> None:
+        current_raw = (self._current_data or {}).get("raw_water_quality", {})
+        modal = AdvanceModelModal(current_params=current_raw, parent=self)
+        modal.parameters_submitted.connect(self._handle_advance_model_submit)
+        modal.exec()
+
+    def _handle_advance_model_submit(self, manual_params: dict) -> None:
+        existing = self._current_data or {}
+
+        # Plug in your actual Advance Model inference call here:
+        # recommendation = run_advance_model(manual_params)
+        updated_data = {
+            **existing,
+            "raw_water_quality": {
+                **existing.get("raw_water_quality", {}),
+                **manual_params,
+            },
+            "prediction_mode": "advance",
+            # "recommendation": recommendation,
+        }
+
+        self._current_data = updated_data
+        # Once "recommendation" is populated above, this updates the monolith card:
+        self.prediction_panel.set_prediction(self._current_data)
