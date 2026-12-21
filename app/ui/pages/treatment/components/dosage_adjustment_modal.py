@@ -11,6 +11,12 @@ from PySide6.QtWidgets import (
 )
 from app.ui.pages.treatment.components.treatment_action_bar import ChamberToggle
 
+# Future update 
+# =====
+    # I think for this modal aside from adjusting the dosage
+    # we should also let the operator adjust what treatment checmical to use
+    # using dropbox CHOOSE ONLY ALUMINA OR PACL
+# -----
 
 class DosageAdjustmentModal(QDialog):
     dosage_adjusted = Signal(float, float)  # (new_dosage_mg_l, new_volume_ml)

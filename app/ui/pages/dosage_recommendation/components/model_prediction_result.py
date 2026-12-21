@@ -96,8 +96,8 @@ class ModelPredictionResult(QFrame):
             concentration = (mass_g / vol_l) if vol_l > 0 else None
 
             treatment = rec.get("predicted_treatment")
-            if treatment == "ALUM":
-                self.chemical_lbl.setText("Chemical: Aluminum Sulfate")
+            if treatment == "ALUMINA":
+                self.chemical_lbl.setText("Chemical: ALUMINA")
             elif treatment == "PACL":
                 self.chemical_lbl.setText("Chemical: PACL")
             else:

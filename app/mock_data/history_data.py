@@ -1,3 +1,5 @@
+# I think its better if validation property that each trial
+# must have a property of treatment_used its either ALUMINA OR PACL based on adjusted
 history_dashboard_data = [
     {
         "id": 1,
@@ -9,8 +11,16 @@ history_dashboard_data = [
             "temperature": 28.4,
             "alkalinity": 66,
         },
+        #==========================
+        # should I include here raw water analysis configuration?
+        # "analysis_config": {
+        #        "stirring_speed": 120,
+        #        "stirring_duration": 60
+        #    },
+        #=========================
         "recommendation": {
             "id": 1,
+            "predicted_treatment":"ALUMINA", # or PACL
             "predicted_dosage": 28,
             "volume_to_dispense": 14.0,
             "concentration_configuration": {
@@ -25,15 +35,33 @@ history_dashboard_data = [
             "treatment_procedure_configuration": {
                 "id": 1,
                 "name": "Maynilad Standard Validation Procedure",
-                "version": "1.0",
-                "flash_mix_rpm": 185,
-                "flash_mix_duration": 8,
-                "slow_mix_rpm": 30,
-                "slow_mix_duration": 600,
-                "settling_duration": 960,
+                "coagulation_config": {
+                        "flash_mixing_speed": 185,
+                        "flash_mixing_duration": 8,
+                        "coagulant_dispense_timing": 5,
+                        "slow_mixing_configurations": [
+                            {
+                                "sequence_no": 1,
+                                "rpm": 85,
+                                "duration": 100
+                            },
+                            {
+                                "sequence_no": 2,
+                                "rpm": 45,
+                                "duration": 60
+                            },
+                            {
+                                "sequence_no": 3,
+                                "rpm": 30,
+                                "duration": 120
+                            }
+                        ],
+                        "settling_duration": 960
+                    },
             },
             "validation_trials": [
-                {
+                { # add property about chemical used named: "applied_chemical" 
+                    # this is applied for each trial
                     "id": 1,
                     "trial_no": 1,
                     "applied_dosage": 28,
@@ -78,6 +106,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 2,
+            "predicted_treatment":"PACL", # or PACL
             "predicted_dosage": 24,
             "volume_to_dispense": 12.0,
             "concentration_configuration": {
@@ -92,12 +121,29 @@ history_dashboard_data = [
             "treatment_procedure_configuration": {
                 "id": 1,
                 "name": "Maynilad Standard Validation Procedure",
-                "version": "1.0",
-                "flash_mix_rpm": 185,
-                "flash_mix_duration": 8,
-                "slow_mix_rpm": 30,
-                "slow_mix_duration": 600,
-                "settling_duration": 960,
+                "coagulation_config": {
+                        "flash_mixing_speed": 185,
+                        "flash_mixing_duration": 8,
+                        "coagulant_dispense_timing": 5,
+                        "slow_mixing_configurations": [
+                            {
+                                "sequence_no": 1,
+                                "rpm": 85,
+                                "duration": 100
+                            },
+                            {
+                                "sequence_no": 2,
+                                "rpm": 45,
+                                "duration": 60
+                            },
+                            {
+                                "sequence_no": 3,
+                                "rpm": 30,
+                                "duration": 120
+                            }
+                        ],
+                        "settling_duration": 960
+                    },
             },
             "validation_trials": [
                 {
@@ -131,6 +177,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 3,
+            "predicted_treatment":"ALUMINA", # or PACL
             "predicted_dosage": 42,
             "volume_to_dispense": 21.0,
             "concentration_configuration": {
@@ -145,12 +192,29 @@ history_dashboard_data = [
             "treatment_procedure_configuration": {
                 "id": 1,
                 "name": "Maynilad Standard Validation Procedure",
-                "version": "1.0",
-                "flash_mix_rpm": 185,
-                "flash_mix_duration": 8,
-                "slow_mix_rpm": 30,
-                "slow_mix_duration": 600,
-                "settling_duration": 960,
+                "coagulation_config": {
+                        "flash_mixing_speed": 185,
+                        "flash_mixing_duration": 8,
+                        "coagulant_dispense_timing": 5,
+                        "slow_mixing_configurations": [
+                            {
+                                "sequence_no": 1,
+                                "rpm": 85,
+                                "duration": 100
+                            },
+                            {
+                                "sequence_no": 2,
+                                "rpm": 45,
+                                "duration": 60
+                            },
+                            {
+                                "sequence_no": 3,
+                                "rpm": 30,
+                                "duration": 120
+                            }
+                        ],
+                        "settling_duration": 960
+                    },
             },
             "validation_trials": [
                 {
@@ -212,6 +276,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 4,
+            "predicted_treatment":"ALUMINA", # or PACL
             "predicted_dosage": 16,
             "volume_to_dispense": 8.0,
             "concentration_configuration": {
@@ -226,12 +291,29 @@ history_dashboard_data = [
             "treatment_procedure_configuration": {
                 "id": 1,
                 "name": "Maynilad Standard Validation Procedure",
-                "version": "1.0",
-                "flash_mix_rpm": 185,
-                "flash_mix_duration": 8,
-                "slow_mix_rpm": 30,
-                "slow_mix_duration": 600,
-                "settling_duration": 960,
+                "coagulation_config": {
+                        "flash_mixing_speed": 185,
+                        "flash_mixing_duration": 8,
+                        "coagulant_dispense_timing": 5,
+                        "slow_mixing_configurations": [
+                            {
+                                "sequence_no": 1,
+                                "rpm": 85,
+                                "duration": 100
+                            },
+                            {
+                                "sequence_no": 2,
+                                "rpm": 45,
+                                "duration": 60
+                            },
+                            {
+                                "sequence_no": 3,
+                                "rpm": 30,
+                                "duration": 120
+                            }
+                        ],
+                        "settling_duration": 960
+                    },
             },
             "validation_trials": [
                 {
@@ -265,6 +347,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 5,
+            "predicted_treatment":"PACL", # or PACL
             "predicted_dosage": 58,
             "volume_to_dispense": 29.0,
             "concentration_configuration": {
@@ -279,12 +362,29 @@ history_dashboard_data = [
             "treatment_procedure_configuration": {
                 "id": 1,
                 "name": "Maynilad Standard Validation Procedure",
-                "version": "1.0",
-                "flash_mix_rpm": 185,
-                "flash_mix_duration": 8,
-                "slow_mix_rpm": 30,
-                "slow_mix_duration": 600,
-                "settling_duration": 960,
+                "coagulation_config": {
+                        "flash_mixing_speed": 185,
+                        "flash_mixing_duration": 8,
+                        "coagulant_dispense_timing": 5,
+                        "slow_mixing_configurations": [
+                            {
+                                "sequence_no": 1,
+                                "rpm": 85,
+                                "duration": 100
+                            },
+                            {
+                                "sequence_no": 2,
+                                "rpm": 45,
+                                "duration": 60
+                            },
+                            {
+                                "sequence_no": 3,
+                                "rpm": 30,
+                                "duration": 120
+                            }
+                        ],
+                        "settling_duration": 960
+                    },
             },
             "validation_trials": [
                 {
@@ -346,6 +446,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 6,
+            "predicted_treatment":"PACL", # or PACL
             "predicted_dosage": 20,
             "volume_to_dispense": 10.0,
             "concentration_configuration": {
@@ -360,12 +461,29 @@ history_dashboard_data = [
             "treatment_procedure_configuration": {
                 "id": 1,
                 "name": "Maynilad Standard Validation Procedure",
-                "version": "1.0",
-                "flash_mix_rpm": 185,
-                "flash_mix_duration": 8,
-                "slow_mix_rpm": 30,
-                "slow_mix_duration": 600,
-                "settling_duration": 960,
+                "coagulation_config": {
+                        "flash_mixing_speed": 185,
+                        "flash_mixing_duration": 8,
+                        "coagulant_dispense_timing": 5,
+                        "slow_mixing_configurations": [
+                            {
+                                "sequence_no": 1,
+                                "rpm": 85,
+                                "duration": 100
+                            },
+                            {
+                                "sequence_no": 2,
+                                "rpm": 45,
+                                "duration": 60
+                            },
+                            {
+                                "sequence_no": 3,
+                                "rpm": 30,
+                                "duration": 120
+                            }
+                        ],
+                        "settling_duration": 960
+                    },
             },
             "validation_trials": [
                 {
@@ -399,6 +517,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 7,
+            "predicted_treatment":"ALUMINA", # or PACL
             "predicted_dosage": 36,
             "volume_to_dispense": 18.0,
             "concentration_configuration": {
@@ -413,12 +532,29 @@ history_dashboard_data = [
             "treatment_procedure_configuration": {
                 "id": 1,
                 "name": "Maynilad Standard Validation Procedure",
-                "version": "1.0",
-                "flash_mix_rpm": 185,
-                "flash_mix_duration": 8,
-                "slow_mix_rpm": 30,
-                "slow_mix_duration": 600,
-                "settling_duration": 960,
+                "coagulation_config": {
+                        "flash_mixing_speed": 185,
+                        "flash_mixing_duration": 8,
+                        "coagulant_dispense_timing": 5,
+                        "slow_mixing_configurations": [
+                            {
+                                "sequence_no": 1,
+                                "rpm": 85,
+                                "duration": 100
+                            },
+                            {
+                                "sequence_no": 2,
+                                "rpm": 45,
+                                "duration": 60
+                            },
+                            {
+                                "sequence_no": 3,
+                                "rpm": 30,
+                                "duration": 120
+                            }
+                        ],
+                        "settling_duration": 960
+                    },
             },
             "validation_trials": [
                 {
@@ -466,6 +602,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 8,
+            "predicted_treatment":"ALUMINA", # or PACL
             "predicted_dosage": 12,
             "volume_to_dispense": 6.0,
             "concentration_configuration": {
@@ -480,12 +617,29 @@ history_dashboard_data = [
             "treatment_procedure_configuration": {
                 "id": 1,
                 "name": "Maynilad Standard Validation Procedure",
-                "version": "1.0",
-                "flash_mix_rpm": 185,
-                "flash_mix_duration": 8,
-                "slow_mix_rpm": 30,
-                "slow_mix_duration": 600,
-                "settling_duration": 960,
+                "coagulation_config": {
+                        "flash_mixing_speed": 185,
+                        "flash_mixing_duration": 8,
+                        "coagulant_dispense_timing": 5,
+                        "slow_mixing_configurations": [
+                            {
+                                "sequence_no": 1,
+                                "rpm": 85,
+                                "duration": 100
+                            },
+                            {
+                                "sequence_no": 2,
+                                "rpm": 45,
+                                "duration": 60
+                            },
+                            {
+                                "sequence_no": 3,
+                                "rpm": 30,
+                                "duration": 120
+                            }
+                        ],
+                        "settling_duration": 960
+                    },
             },
             "validation_trials": [
                 {
@@ -519,6 +673,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 9,
+            "predicted_treatment":"PACL", # or PACL
             "predicted_dosage": 78,
             "volume_to_dispense": 39.0,
             "concentration_configuration": {
@@ -533,12 +688,29 @@ history_dashboard_data = [
             "treatment_procedure_configuration": {
                 "id": 1,
                 "name": "Maynilad Standard Validation Procedure",
-                "version": "1.0",
-                "flash_mix_rpm": 185,
-                "flash_mix_duration": 8,
-                "slow_mix_rpm": 30,
-                "slow_mix_duration": 600,
-                "settling_duration": 960,
+                "coagulation_config": {
+                        "flash_mixing_speed": 185,
+                        "flash_mixing_duration": 8,
+                        "coagulant_dispense_timing": 5,
+                        "slow_mixing_configurations": [
+                            {
+                                "sequence_no": 1,
+                                "rpm": 85,
+                                "duration": 100
+                            },
+                            {
+                                "sequence_no": 2,
+                                "rpm": 45,
+                                "duration": 60
+                            },
+                            {
+                                "sequence_no": 3,
+                                "rpm": 30,
+                                "duration": 120
+                            }
+                        ],
+                        "settling_duration": 960
+                    },
             },
             "validation_trials": [
                 {
@@ -600,6 +772,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 10,
+            "predicted_treatment":"ALUMINA", # or PACL
             "predicted_dosage": 26,
             "volume_to_dispense": 13.0,
             "concentration_configuration": {
@@ -614,12 +787,29 @@ history_dashboard_data = [
             "treatment_procedure_configuration": {
                 "id": 1,
                 "name": "Maynilad Standard Validation Procedure",
-                "version": "1.0",
-                "flash_mix_rpm": 185,
-                "flash_mix_duration": 8,
-                "slow_mix_rpm": 30,
-                "slow_mix_duration": 600,
-                "settling_duration": 960,
+                "coagulation_config": {
+                        "flash_mixing_speed": 185,
+                        "flash_mixing_duration": 8,
+                        "coagulant_dispense_timing": 5,
+                        "slow_mixing_configurations": [
+                            {
+                                "sequence_no": 1,
+                                "rpm": 85,
+                                "duration": 100
+                            },
+                            {
+                                "sequence_no": 2,
+                                "rpm": 45,
+                                "duration": 60
+                            },
+                            {
+                                "sequence_no": 3,
+                                "rpm": 30,
+                                "duration": 120
+                            }
+                        ],
+                        "settling_duration": 960
+                    },
             },
             "validation_trials": [
                 {
@@ -653,6 +843,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 11,
+            "predicted_treatment":"ALUMINA", # or PACL
             "predicted_dosage": 40,
             "volume_to_dispense": 20.0,
             "concentration_configuration": {
@@ -667,12 +858,29 @@ history_dashboard_data = [
             "treatment_procedure_configuration": {
                 "id": 1,
                 "name": "Maynilad Standard Validation Procedure",
-                "version": "1.0",
-                "flash_mix_rpm": 185,
-                "flash_mix_duration": 8,
-                "slow_mix_rpm": 30,
-                "slow_mix_duration": 600,
-                "settling_duration": 960,
+                "coagulation_config": {
+                        "flash_mixing_speed": 185,
+                        "flash_mixing_duration": 8,
+                        "coagulant_dispense_timing": 5,
+                        "slow_mixing_configurations": [
+                            {
+                                "sequence_no": 1,
+                                "rpm": 85,
+                                "duration": 100
+                            },
+                            {
+                                "sequence_no": 2,
+                                "rpm": 45,
+                                "duration": 60
+                            },
+                            {
+                                "sequence_no": 3,
+                                "rpm": 30,
+                                "duration": 120
+                            }
+                        ],
+                        "settling_duration": 960
+                    },
             },
             "validation_trials": [
                 {
@@ -720,6 +928,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 12,
+            "predicted_treatment":"ALUMINA", # or PACL
             "predicted_dosage": 18,
             "volume_to_dispense": 9.0,
             "concentration_configuration": {
@@ -734,12 +943,29 @@ history_dashboard_data = [
             "treatment_procedure_configuration": {
                 "id": 1,
                 "name": "Maynilad Standard Validation Procedure",
-                "version": "1.0",
-                "flash_mix_rpm": 185,
-                "flash_mix_duration": 8,
-                "slow_mix_rpm": 30,
-                "slow_mix_duration": 600,
-                "settling_duration": 960,
+                "coagulation_config": {
+                        "flash_mixing_speed": 185,
+                        "flash_mixing_duration": 8,
+                        "coagulant_dispense_timing": 5,
+                        "slow_mixing_configurations": [
+                            {
+                                "sequence_no": 1,
+                                "rpm": 85,
+                                "duration": 100
+                            },
+                            {
+                                "sequence_no": 2,
+                                "rpm": 45,
+                                "duration": 60
+                            },
+                            {
+                                "sequence_no": 3,
+                                "rpm": 30,
+                                "duration": 120
+                            }
+                        ],
+                        "settling_duration": 960
+                    },
             },
             "validation_trials": [
                 {
@@ -773,6 +999,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 13,
+            "predicted_treatment":"ALUMINA", # or PACL
             "predicted_dosage": 70,
             "volume_to_dispense": 35.0,
             "concentration_configuration": {
@@ -787,12 +1014,29 @@ history_dashboard_data = [
             "treatment_procedure_configuration": {
                 "id": 1,
                 "name": "Maynilad Standard Validation Procedure",
-                "version": "1.0",
-                "flash_mix_rpm": 185,
-                "flash_mix_duration": 8,
-                "slow_mix_rpm": 30,
-                "slow_mix_duration": 600,
-                "settling_duration": 960,
+                "coagulation_config": {
+                        "flash_mixing_speed": 185,
+                        "flash_mixing_duration": 8,
+                        "coagulant_dispense_timing": 5,
+                        "slow_mixing_configurations": [
+                            {
+                                "sequence_no": 1,
+                                "rpm": 85,
+                                "duration": 100
+                            },
+                            {
+                                "sequence_no": 2,
+                                "rpm": 45,
+                                "duration": 60
+                            },
+                            {
+                                "sequence_no": 3,
+                                "rpm": 30,
+                                "duration": 120
+                            }
+                        ],
+                        "settling_duration": 960
+                    },
             },
             "validation_trials": [
                 {
@@ -854,6 +1098,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 14,
+            "predicted_treatment":"PACL", # or PACL
             "predicted_dosage": 32,
             "volume_to_dispense": 16.0,
             "concentration_configuration": {
@@ -868,12 +1113,29 @@ history_dashboard_data = [
             "treatment_procedure_configuration": {
                 "id": 1,
                 "name": "Maynilad Standard Validation Procedure",
-                "version": "1.0",
-                "flash_mix_rpm": 185,
-                "flash_mix_duration": 8,
-                "slow_mix_rpm": 30,
-                "slow_mix_duration": 600,
-                "settling_duration": 960,
+                "coagulation_config": {
+                        "flash_mixing_speed": 185,
+                        "flash_mixing_duration": 8,
+                        "coagulant_dispense_timing": 5,
+                        "slow_mixing_configurations": [
+                            {
+                                "sequence_no": 1,
+                                "rpm": 85,
+                                "duration": 100
+                            },
+                            {
+                                "sequence_no": 2,
+                                "rpm": 45,
+                                "duration": 60
+                            },
+                            {
+                                "sequence_no": 3,
+                                "rpm": 30,
+                                "duration": 120
+                            }
+                        ],
+                        "settling_duration": 960
+                    },
             },
             "validation_trials": [
                 {
@@ -907,6 +1169,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 15,
+            "predicted_treatment":"PACL", # or PACL
             "predicted_dosage": 48,
             "volume_to_dispense": 24.0,
             "concentration_configuration": {
@@ -921,12 +1184,29 @@ history_dashboard_data = [
             "treatment_procedure_configuration": {
                 "id": 1,
                 "name": "Maynilad Standard Validation Procedure",
-                "version": "1.0",
-                "flash_mix_rpm": 185,
-                "flash_mix_duration": 8,
-                "slow_mix_rpm": 30,
-                "slow_mix_duration": 600,
-                "settling_duration": 960,
+                "coagulation_config": {
+                        "flash_mixing_speed": 185,
+                        "flash_mixing_duration": 8,
+                        "coagulant_dispense_timing": 5,
+                        "slow_mixing_configurations": [
+                            {
+                                "sequence_no": 1,
+                                "rpm": 85,
+                                "duration": 100
+                            },
+                            {
+                                "sequence_no": 2,
+                                "rpm": 45,
+                                "duration": 60
+                            },
+                            {
+                                "sequence_no": 3,
+                                "rpm": 30,
+                                "duration": 120
+                            }
+                        ],
+                        "settling_duration": 960
+                    },
             },
             "validation_trials": [
                 {
@@ -960,6 +1240,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 16,
+            "predicted_treatment":"PACL", # or PACL
             "predicted_dosage": 14,
             "volume_to_dispense": 7.0,
             "concentration_configuration": {
@@ -974,12 +1255,29 @@ history_dashboard_data = [
             "treatment_procedure_configuration": {
                 "id": 1,
                 "name": "Maynilad Standard Validation Procedure",
-                "version": "1.0",
-                "flash_mix_rpm": 185,
-                "flash_mix_duration": 8,
-                "slow_mix_rpm": 30,
-                "slow_mix_duration": 600,
-                "settling_duration": 960,
+                "coagulation_config": {
+                        "flash_mixing_speed": 185,
+                        "flash_mixing_duration": 8,
+                        "coagulant_dispense_timing": 5,
+                        "slow_mixing_configurations": [
+                            {
+                                "sequence_no": 1,
+                                "rpm": 85,
+                                "duration": 100
+                            },
+                            {
+                                "sequence_no": 2,
+                                "rpm": 45,
+                                "duration": 60
+                            },
+                            {
+                                "sequence_no": 3,
+                                "rpm": 30,
+                                "duration": 120
+                            }
+                        ],
+                        "settling_duration": 960
+                    },
             },
             "validation_trials": [
                 {
@@ -1013,6 +1311,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 17,
+            "predicted_treatment":"ALUMINA", # or PACL
             "predicted_dosage": 64,
             "volume_to_dispense": 32.0,
             "concentration_configuration": {
@@ -1027,12 +1326,29 @@ history_dashboard_data = [
             "treatment_procedure_configuration": {
                 "id": 1,
                 "name": "Maynilad Standard Validation Procedure",
-                "version": "1.0",
-                "flash_mix_rpm": 185,
-                "flash_mix_duration": 8,
-                "slow_mix_rpm": 30,
-                "slow_mix_duration": 600,
-                "settling_duration": 960,
+                "coagulation_config": {
+                        "flash_mixing_speed": 185,
+                        "flash_mixing_duration": 8,
+                        "coagulant_dispense_timing": 5,
+                        "slow_mixing_configurations": [
+                            {
+                                "sequence_no": 1,
+                                "rpm": 85,
+                                "duration": 100
+                            },
+                            {
+                                "sequence_no": 2,
+                                "rpm": 45,
+                                "duration": 60
+                            },
+                            {
+                                "sequence_no": 3,
+                                "rpm": 30,
+                                "duration": 120
+                            }
+                        ],
+                        "settling_duration": 960
+                    },
             },
             "validation_trials": [
                 {
@@ -1080,6 +1396,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 18,
+            "predicted_treatment":"ALUMINA", # or PACL
             "predicted_dosage": 25,
             "volume_to_dispense": 12.5,
             "concentration_configuration": {
@@ -1094,12 +1411,29 @@ history_dashboard_data = [
             "treatment_procedure_configuration": {
                 "id": 1,
                 "name": "Maynilad Standard Validation Procedure",
-                "version": "1.0",
-                "flash_mix_rpm": 185,
-                "flash_mix_duration": 8,
-                "slow_mix_rpm": 30,
-                "slow_mix_duration": 600,
-                "settling_duration": 960,
+                "coagulation_config": {
+                        "flash_mixing_speed": 185,
+                        "flash_mixing_duration": 8,
+                        "coagulant_dispense_timing": 5,
+                        "slow_mixing_configurations": [
+                            {
+                                "sequence_no": 1,
+                                "rpm": 85,
+                                "duration": 100
+                            },
+                            {
+                                "sequence_no": 2,
+                                "rpm": 45,
+                                "duration": 60
+                            },
+                            {
+                                "sequence_no": 3,
+                                "rpm": 30,
+                                "duration": 120
+                            }
+                        ],
+                        "settling_duration": 960
+                    },
             },
             "validation_trials": [
                 {
@@ -1133,6 +1467,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 19,
+            "predicted_treatment":"ALUMINA", # or PACL
             "predicted_dosage": 90,
             "volume_to_dispense": 45.0,
             "concentration_configuration": {
@@ -1147,12 +1482,29 @@ history_dashboard_data = [
             "treatment_procedure_configuration": {
                 "id": 1,
                 "name": "Maynilad Standard Validation Procedure",
-                "version": "1.0",
-                "flash_mix_rpm": 185,
-                "flash_mix_duration": 8,
-                "slow_mix_rpm": 30,
-                "slow_mix_duration": 600,
-                "settling_duration": 960,
+                "coagulation_config": {
+                        "flash_mixing_speed": 185,
+                        "flash_mixing_duration": 8,
+                        "coagulant_dispense_timing": 5,
+                        "slow_mixing_configurations": [
+                            {
+                                "sequence_no": 1,
+                                "rpm": 85,
+                                "duration": 100
+                            },
+                            {
+                                "sequence_no": 2,
+                                "rpm": 45,
+                                "duration": 60
+                            },
+                            {
+                                "sequence_no": 3,
+                                "rpm": 30,
+                                "duration": 120
+                            }
+                        ],
+                        "settling_duration": 960
+                    },
             },
             "validation_trials": [
                 {
@@ -1214,6 +1566,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 20,
+            "predicted_treatment":"PACL", # or PACL
             "predicted_dosage": 38,
             "volume_to_dispense": 19.0,
             "concentration_configuration": {
@@ -1228,12 +1581,29 @@ history_dashboard_data = [
             "treatment_procedure_configuration": {
                 "id": 1,
                 "name": "Maynilad Standard Validation Procedure",
-                "version": "1.0",
-                "flash_mix_rpm": 185,
-                "flash_mix_duration": 8,
-                "slow_mix_rpm": 30,
-                "slow_mix_duration": 600,
-                "settling_duration": 960,
+                "coagulation_config": {
+                        "flash_mixing_speed": 185,
+                        "flash_mixing_duration": 8,
+                        "coagulant_dispense_timing": 5,
+                        "slow_mixing_configurations": [
+                            {
+                                "sequence_no": 1,
+                                "rpm": 85,
+                                "duration": 100
+                            },
+                            {
+                                "sequence_no": 2,
+                                "rpm": 45,
+                                "duration": 60
+                            },
+                            {
+                                "sequence_no": 3,
+                                "rpm": 30,
+                                "duration": 120
+                            }
+                        ],
+                        "settling_duration": 960
+                    },
             },
             "validation_trials": [
                 {

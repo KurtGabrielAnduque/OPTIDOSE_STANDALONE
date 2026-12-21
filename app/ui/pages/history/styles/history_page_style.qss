@@ -240,8 +240,8 @@ QLabel#ModalDesc {
 }
 
 QLabel#ModalFieldLabel {
-    font-size: 11px;
-    font-weight: 600;
+    font-size: 12px;
+    font-weight: 700;
     color: #000000;
     letter-spacing: 0.8px;
 }
@@ -476,15 +476,150 @@ QLabel#TableEmptyLabel {
 
 
 QFrame#TrialContainer{
-    border: 1px solid rgb(193, 193, 193);
-    background-color: white;
+    border: 1px solid rgb(172, 171, 171);
     border-radius: 7px;
+    background-color: white;
+    padding-left: 20px;
+    padding-right: 20px;
+    padding-top: 10px;
+    padding-bottom: 10px;
 }
 
 QFrame#ComparisonCard{
-    border: 1px solid rgb(193, 193, 193);
+    border: 1px solid rgb(172, 171, 171);
     border-radius: 7px;
     background-color: white;
+    padding-left: 20px;
+    padding-right: 20px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    
+}
+
+QScrollArea#ModalScrollArea,
+QWidget#ModalBodyWidget {
+    background-color: #FFFFFF;
+    border: none;
+}
+
+QFrame#SettingsTable{
+    border-radius: 8px;
+    padding: 10px;
+    border: 1px solid black;
+}
+
+QLabel#SettingsCardTitle {
+    font-size: 9px;
+    font-weight: 700;
+    color: #09090B;
+    letter-spacing: 0.9px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #E4E4E7;
+}
+
+QLabel#StageLineText {
+    font-size: 10px;
+    color: #3F3F46;
+    padding-left: 2px;
+}
+
+QLabel#DetailKpiValue {
+    font-size: 13px;
+    font-weight: 700;
+    color: #FFFFFF;
+}
+
+
+QScrollArea#ModalScrollArea,
+QWidget#ModalBodyWidget {
+    background-color: #FFFFFF;
+    border: none;
+}
+
+QFrame#SectionCard {
+    background-color: #FFFFFF;
+    border: 1px solid #E4E4E7;
+    border-radius: 10px;
+}
+
+QLabel#SectionTitle {
+    font-size: 13px;
+    font-weight: 700;
+    color: #09090B;
+}
+
+QLabel#SubSectionTitle {
+    font-size: 11px;
+    font-weight: 700;
+    color: #52525B;
+}
+
+QTableWidget#SequenceTable {
+    background-color: #FAFAFA;
+    border: 1px solid #E4E4E7;
+    border-radius: 6px;
+    gridline-color: #E4E4E7;
+    font-size: 11px;
+    color: #09090B;
+}
+
+QTableWidget#SequenceTable QHeaderView::section {
+    background-color: #F4F4F5;
+    color: #52525B;
+    font-size: 10px;
+    font-weight: 700;
+    border: none;
+    border-bottom: 1px solid #E4E4E7;
+    padding: 0 6px;
+}
+
+QLabel#DetailKpiValue {
+    font-size: 13px;
+    font-weight: 700;
+    color: #FFFFFF;
+}
+
+/* KPI Boxes */
+QFrame#KpiMetricBox {
+    background-color: #FAFAFA;
+    border: 1px solid #F4F4F5;
+    border-radius: 10px;
+}
+
+QLabel#KpiCaption {
+    font-size: 10px;
+    font-weight: 700;
+    color: #18181B;
+    letter-spacing: 0.6px;
+}
+
+QLabel#KpiValueLarge {
+    font-size: 24px;
+    font-weight: 800;
+    color: #18181B;
+}
+
+QLabel#KpiValueMedium {
+    font-size: 20px;
+    font-weight: 800;
+    color: #18181B;
+}
+
+QLabel#KpiUnit {
+    font-size: 12px;
+    font-weight: 600;
+    color: #18181B;
+    padding-bottom: 3px;
+}
+
+QFrame#SettingsDisplayContainer{
+    border: 1px solid rgb(172, 171, 171);
+    border-radius: 7px;
+    background-color: white;
+    padding-left: 20px;
+    padding-right: 20px;
+    padding-top: 10px;
+    padding-bottom: 10px;
 }
 
 /* find the div class name thata sets the background color of the main body*/

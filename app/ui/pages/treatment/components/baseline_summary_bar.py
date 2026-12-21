@@ -58,9 +58,9 @@ class BaselineSummaryBar(QFrame):
         dose_layout.setContentsMargins(14, 8, 14, 8)
         dose_layout.setSpacing(6)
 
-        dose_title = QLabel("ALUMINA DOSING TARGET")
-        dose_title.setObjectName("SummaryDoseCaption")
-        dose_layout.addWidget(dose_title)
+        self.dose_title = QLabel("ALUMINA DOSING TARGET") # Default ALUMINA
+        self.dose_title.setObjectName("SummaryDoseCaption")
+        dose_layout.addWidget(self.dose_title)
 
         dose_row = QHBoxLayout()
         dose_row.setSpacing(8)
@@ -90,6 +90,11 @@ class BaselineSummaryBar(QFrame):
         return val
 
     def set_data(self, validation_data: dict, current_dosage: float, current_volume: float) -> None:
+        recommendation = validation_data.get("recommendation", {})
+        predicted_treatment = recommendation.get("predicted_treatment", "")
+        predicted_dose = recommendation.get("predicted_dosage", 0.0)
+
+        
         wq = validation_data.get("raw_water_quality", {})
         units = {
             "turbidity": " NTU",
@@ -102,7 +107,7 @@ class BaselineSummaryBar(QFrame):
             val = wq.get(key)
             lbl.setText(f"{float(val):.2f}{units[key]}" if val is not None else "--")
 
-        pred = validation_data.get("recommendation", {}).get("predicted_dosage", 0.0)
-        self.pred_val.setText(f"{float(pred):.2f} mg/L")
+        self.dose_title.setText(f"{predicted_treatment} DOSING TARGET")
+        self.pred_val.setText(f"{float(predicted_dose):.2f} mg/L")
         self.curr_val.setText(f"{float(current_dosage):.2f} mg/L")
         self.vol_val.setText(f"{float(current_volume):.2f} mL")
