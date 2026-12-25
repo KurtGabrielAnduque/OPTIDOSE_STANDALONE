@@ -1,4 +1,6 @@
-from datetime import datetime, timezone
+"""OptiDose Settings page and active configuration header."""
+
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
@@ -8,25 +10,82 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QVBoxLayout,
 )
 
-
+from app.mock_services.mock_settings_service import MockSettingsService
 from app.ui.pages.settings.components.lab_config_modal import LabConfigModal
 from app.ui.pages.settings.components.lab_settings_display import LabSettingsDisplay
 
+MANILA_TIME = timezone(timedelta(hours=8), "PHT")
+
+
+def _format_created_at(value: str | None) -> str:
+    """Format a timestamp with an explicit UTC offset in Philippine time."""
+    if not isinstance(value, str):
+        return "Unavailable"
+
+    try:
+        stamp = datetime.fromisoformat(value.strip())
+        if stamp.tzinfo is None:
+            # Avoid guessing the time zone from the PC's local clock.
+            return "Unavailable"
+        local = stamp.astimezone(MANILA_TIME)
+    except (ValueError, OverflowError):
+        return "Unavailable"
+
+    hour = local.hour % 12 or 12
+    period = "AM" if local.hour < 12 else "PM"
+    return f"{local:%b} {local.day}, {local.year} • {hour}:{local.minute:02d} {period}"
+
+
+class _OperatorLabel(QLabel):
+    """Fit a long operator name on one line and keep the full name available."""
+
+    def __init__(self):
+        super().__init__()
+        self._full_text = ""
+        self.setObjectName("OperatorNameLabel")
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+
+    def set_operator(self, name: str) -> None:
+        self._full_text = f"Operator: {name}"
+        self.setAccessibleName(self._full_text)
+        self._fit_text()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._fit_text()
+
+    def _fit_text(self) -> None:
+        shown = self.fontMetrics().elidedText(
+            self._full_text, Qt.TextElideMode.ElideRight, self.contentsRect().width()
+        )
+        self.setText(shown)
+        self.setToolTip(self._full_text if shown != self._full_text else "")
+
 
 class SettingsPage(QFrame):
-    # Signal you will connect to your service layer later
     settings_submitted = Signal(dict)
 
     def __init__(self, active_settings: dict | None = None):
         super().__init__()
         self.setObjectName("SettingsFrame")
-        self._active_settings = active_settings
+        self._modal: LabConfigModal | None = None
+        self.display_widget: LabSettingsDisplay | None = None
+        self.settings_service = MockSettingsService(active_settings, parent=self)
+        self._active_settings = self.settings_service.get_active_configuration()
+
+        # Connect once per page, even when the operator opens multiple dialogs.
+        self.settings_submitted.connect(self.settings_service.create_configuration)
+        self.settings_service.configuration_saved.connect(self._on_configuration_saved)
+        self.settings_service.save_failed.connect(self._on_save_failed)
 
         self._load_style()
         self._setup_ui()
+        self._refresh_view()
 
     def _load_style(self) -> None:
         qss_path = Path(__file__).parent / "styles" / "settings_page_style.qss"
@@ -37,64 +96,45 @@ class SettingsPage(QFrame):
         root_layout = QVBoxLayout(self)
         root_layout.setContentsMargins(0, 0, 0, 10)
         root_layout.setSpacing(0)
-
-        # Sticky Top Header
         root_layout.addWidget(self._build_header())
 
-        # Body Area (switches between Empty State and Display State)
         self.scroll_area = QScrollArea()
         self.scroll_area.setObjectName("SettingsScroll")
         self.scroll_area.setWidgetResizable(True)
         self.scroll_area.setFrameShape(QFrame.Shape.NoFrame)
-
         self.empty_state_widget = self._build_empty_state()
-        self.display_widget = LabSettingsDisplay(self._active_settings) if self._active_settings else None
 
-        root_layout.addWidget(self.scroll_area)
-        root_layout.addWidget(self.empty_state_widget)
-
-        self._refresh_view()
+        root_layout.addWidget(self.scroll_area, 1)
+        root_layout.addWidget(self.empty_state_widget, 1)
 
     def _build_header(self) -> QFrame:
         header = QFrame()
         header.setObjectName("MainLabelFrame")
         layout = QHBoxLayout(header)
         layout.setContentsMargins(20, 14, 20, 14)
-
-        # Left Title + Active Badge
-        left_col = QVBoxLayout()
-        left_col.setSpacing(3)
+        layout.setSpacing(14)
 
         title_row = QHBoxLayout()
         title_row.setSpacing(10)
         title = QLabel("Lab Settings")
         title.setObjectName("PageTitle")
-
-
+        self.active_badge = QLabel("Active")
+        self.active_badge.setObjectName("ActiveBadge")
+        self.active_badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.active_badge.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         title_row.addWidget(title)
+        title_row.addWidget(self.active_badge)
         title_row.addStretch()
 
-        subtitle = QLabel("Overall configuration of the OPTIDOSE system")
-        subtitle.setObjectName("PageSubtitle")
-
-        left_col.addLayout(title_row)
-        left_col.addWidget(subtitle)
-
-        # Right Operator Name + Created Date + Create Button
-        right_col = QVBoxLayout()
-        right_col.setSpacing(2)
-        right_col.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-
-        self.operator_lbl = QLabel()
-        self.operator_lbl.setObjectName("OperatorNameLabel")
-        self.operator_lbl.setAlignment(Qt.AlignmentFlag.AlignRight)
-
+        self.operator_lbl = _OperatorLabel()
         self.date_lbl = QLabel()
         self.date_lbl.setObjectName("DateCreatedLabel")
-        self.date_lbl.setAlignment(Qt.AlignmentFlag.AlignRight)
 
-        right_col.addWidget(self.operator_lbl)
-        right_col.addWidget(self.date_lbl)
+        details = QVBoxLayout()
+        details.setSpacing(3)
+        details.addLayout(title_row)
+        details.addWidget(self.operator_lbl)
+        details.addWidget(self.date_lbl)
 
         self.create_btn = QPushButton("+ New Configuration")
         self.create_btn.setObjectName("PrimaryActionBtn")
@@ -102,12 +142,8 @@ class SettingsPage(QFrame):
         self.create_btn.setFixedHeight(36)
         self.create_btn.clicked.connect(self._open_create_modal)
 
-        layout.addLayout(left_col)
-        layout.addStretch()
-        layout.addLayout(right_col)
-        layout.addSpacing(14)
-        layout.addWidget(self.create_btn)
-
+        layout.addLayout(details, 1)
+        layout.addWidget(self.create_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         return header
 
     def _build_empty_state(self) -> QFrame:
@@ -141,45 +177,51 @@ class SettingsPage(QFrame):
         return frame
 
     def _refresh_view(self) -> None:
-        has_config = bool(self._active_settings)
-        self.operator_lbl.setVisible(has_config)
-        self.date_lbl.setVisible(has_config)
-        self.create_btn.setVisible(has_config)
+        cfg = self._active_settings
+        has_config = cfg is not None and cfg.get("is_active") is True
+        for widget in (self.active_badge, self.operator_lbl, self.date_lbl, self.create_btn):
+            widget.setVisible(has_config)
 
-        if has_config:
-            self.operator_lbl.setText(f'Operator: {self._active_settings["name"]}')
-            created_raw = self._active_settings.get("created_at")
-            if created_raw:
-                dt = datetime.fromisoformat(created_raw)
-                self.date_lbl.setText(f"Created: {dt.strftime('%m/%d/%Y')}")
-            else:
-                self.date_lbl.setText(f"Created: {datetime.now().strftime('%m/%d/%Y')}")
-
-            if self.display_widget is None:
-                self.display_widget = LabSettingsDisplay(self._active_settings)
-            else:
-                self.display_widget.render_settings(self._active_settings)
-
-            self.scroll_area.setWidget(self.display_widget)
-            self.empty_state_widget.hide()
-            self.scroll_area.show()
-        else:
+        self.empty_state_widget.setVisible(not has_config)
+        if not has_config:
             self.scroll_area.hide()
-            self.empty_state_widget.show()
+            return
+
+        self.operator_lbl.set_operator(cfg["name"])
+        created = _format_created_at(cfg.get("created_at"))
+        self.date_lbl.setText(f"Created: {created}")
+        self.date_lbl.setToolTip("Philippine time (UTC+8)" if created != "Unavailable" else "")
+
+        # The display constructor already renders the first configuration.
+        if self.display_widget is None:
+            self.display_widget = LabSettingsDisplay(cfg)
+            self.scroll_area.setWidget(self.display_widget)
+        else:
+            self.display_widget.render_settings(cfg)
+        self.scroll_area.show()
 
     def _open_create_modal(self) -> None:
-        modal = LabConfigModal(self)
-        modal.configuration_saved.connect(self._on_configuration_saved)
-        modal.exec()
+        if self._modal is not None:
+            self._modal.raise_()
+            return
+        self._modal = LabConfigModal(self)
+        self._modal.configuration_submitted.connect(self.settings_submitted.emit)
+        self._modal.finished.connect(self._on_modal_finished)
+        self._modal.open()
 
-    def _on_configuration_saved(self, payload: dict) -> None:
-        # Emit clean payload for the service layer
-        self.settings_submitted.emit(payload)
+    def _on_modal_finished(self, _result: int) -> None:
+        if self._modal is not None:
+            self._modal.deleteLater()
+            self._modal = None
 
-        # Update UI immediately with the newly saved config
-        self._active_settings = {
-            **payload,
-            "created_at": datetime.now(timezone.utc).isoformat(),
-        }
-        print(self._active_settings)
+    def _on_configuration_saved(self, saved: dict) -> None:
+        self._active_settings = saved
         self._refresh_view()
+        self.scroll_area.verticalScrollBar().setValue(0)
+        self.scroll_area.horizontalScrollBar().setValue(0)
+        if self._modal is not None:
+            self._modal.on_save_success()
+
+    def _on_save_failed(self, message: str) -> None:
+        if self._modal is not None:
+            self._modal.on_save_failed(message)

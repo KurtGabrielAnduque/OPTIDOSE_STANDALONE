@@ -288,6 +288,7 @@ QLabel#ModalErrorBanner {
     padding: 10px 12px;
     font-size: 12px;
     font-weight: 600;
+    margin: 10px;
 }
 
 
@@ -332,4 +333,33 @@ QLabel#EmptySeqPlaceholder{
     border: 1px solid #E4E4E7;
     border-radius: 6px;
     padding: 15px 0px;
+}
+
+QLabel#RemainingDispenseLabel,
+QLabel#TotalSlowDuration,
+QLabel#StockConcentration,
+QLabel#OverallTreatmentTime{
+    border: 1px solid;
+    padding: 5px;
+    background-color: black;
+    color: white;
+    border-radius: 7px;
+    font-weight: 700;
+    font-size: 11px;
+}
+
+QDialog#LabConfigModal QLabel#AvailableDispensingTime,
+QDialog#LabConfigModal QLabel#StockConcentration {
+    padding: 5px 8px;
+    background-color: #000000;
+    color: #FFFFFF;
+    border-radius: 7px;
+    font-weight: 700;
+    font-size: 11px;
+}
+
+QDialog#LabConfigModal QLabel#AvailableDispensingTime[invalid="true"],
+QDialog#LabConfigModal QLabel#StockConcentration[invalid="true"] {
+    background-color: #FAFAFA;
+    color: #dd2727;
 }

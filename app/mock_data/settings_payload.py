@@ -1,12 +1,19 @@
+from copy import deepcopy
 
 # payload to be send when getting data from the database
-settings_payload = {
+create_settings_payload = {
     "name": "Kurt Gabriel Anduque",
-    "is_active": True,
+
+    "analysis_config": {
+        "stirring_speed": 120,
+        "stirring_duration": 60
+    },
+
     "coagulation_config": {
         "flash_mixing_speed": 185,
         "flash_mixing_duration": 8,
         "coagulant_dispense_timing": 5,
+
         "slow_mixing_configurations": [
             {
                 "sequence_no": 1,
@@ -24,20 +31,25 @@ settings_payload = {
                 "duration": 120
             }
         ],
+
         "settling_duration": 960
     },
+
     "concentration_config": {
-        "stock_solution_volume_l": "1.00", # volume of distilled water used in creating the stock solution
-        "alum_mass_g": "2.00" # amount of aluminum sulfate mixed in sample volume
+        "stock_solution_volume_l": 1.0, # volume of distilled water used in creating the stock solution
+        "alum_mass_g": 2.0 # amount of aluminum sulfate mixed in sample volume
     },
-    "analysis_config": {
-        "stirring_speed": 120,
-        "stirring_duration": 60
-    },
+}
+
+
+# payload when receiving payload from the service layer
+
+settings_payload = {
+    "id": 1,
+    **deepcopy(create_settings_payload),
+    "is_active": True,
     "created_at": "2026-11-19T10:15:59.009215Z"
 }
 
 
 
-
-print(settings_payload)
