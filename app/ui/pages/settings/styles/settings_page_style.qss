@@ -338,7 +338,7 @@ QLabel#EmptySeqPlaceholder{
 QLabel#RemainingDispenseLabel,
 QLabel#TotalSlowDuration,
 QLabel#StockConcentration,
-QLabel#OverallTreatmentTime{
+QLabel#OverallTreatmentTime {
     border: 1px solid;
     padding: 5px;
     background-color: black;

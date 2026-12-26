@@ -1,4 +1,10 @@
-from PySide6.QtWidgets import QMainWindow, QWidget, QHBoxLayout, QStackedWidget
+from copy import deepcopy
+
+from PySide6.QtWidgets import QHBoxLayout, QMainWindow, QStackedWidget, QWidget
+
+from app.mock_data.dosage_data import build_validation_payload
+from app.mock_data.settings_payload import settings_payload
+from app.ui.components.navigation_bar import NavigationBar
 from app.ui.pages import (
     DashBoardPage,
     DosageRecommendationPage,
@@ -6,9 +12,7 @@ from app.ui.pages import (
     SettingsPage,
     TreatmentPage,
 )
-from app.ui.components.navigation_bar import NavigationBar
-from app.mock_data.settings_payload import settings_payload
-from app.mock_data.treatment_data import initial_validation_data
+
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -28,10 +32,12 @@ class MainWindow(QMainWindow):
 
         # Setup all pages
         self.dashboard = DashBoardPage()
-        self.dosage_recommendation = DosageRecommendationPage()
         self.treatment = TreatmentPage()
         self.history = HistoryPage()
         self.settings = SettingsPage(active_settings=settings_payload)
+        self.dosage_recommendation = DosageRecommendationPage(
+            get_settings=self.settings.settings_service.get_active_configuration
+        )
 
         # (Label, Icon filename in app/resources/images/, Page instance)
         nav_routes = [
@@ -53,13 +59,14 @@ class MainWindow(QMainWindow):
 
         self.navigation_bar.page_changed.connect(self.pages.setCurrentIndex)
 
-
         # Cross-page workflow connections
         # ----- CROSS PAGE FOR PROCEEDING TO DOSAGE PREDICTED ASSESSMENT
         self.dosage_recommendation.validate_dosage_requested.connect(self._handle_validate_dosage)
         # ----- CROSS PAGE THAT LEAD BACK THE OPERATOR TO THE DOSAGE PAGE IF it wants to perform treatment assessment
         # without doig the analysis first
-        self.treatment.go_to_analysis_requested.connect(lambda: self._navigate_to(self.dosage_recommendation))
+        self.treatment.go_to_analysis_requested.connect(
+            lambda: self._navigate_to(self.dosage_recommendation)
+        )
 
         main_layout.addWidget(self.navigation_bar)
         main_layout.addWidget(self.pages)
@@ -82,14 +89,19 @@ class MainWindow(QMainWindow):
         if hasattr(self.navigation_bar, "_refresh_button_icons"):
             self.navigation_bar._refresh_button_icons()
 
-    # function that will lead the user to the treatment assessment page
-    # after the raw water anaylsis process
     def _handle_validate_dosage(self, prediction_data: dict) -> None:
-        # Merge the completed prediction payload with the initial validation structure
-        payload = prediction_data
-            # I think instead of passing the prediction data
-            # its better if I pass the processed intial validation data
-            # because it also contains a similar data as the prediciton data
-        print(payload)
+        # Recheck the explicit selection even if this slot is called directly.
+        role = prediction_data.get("selected_for_validation")
+        try:
+            payload = build_validation_payload(prediction_data, role)
+        except ValueError as exc:
+            self.dosage_recommendation.show_notice(str(exc))
+            return
+
+        # Only the existing Treatment page still expects a "recommendation".
+        # Give it a separate display copy of the chosen aluminum sulfate dose.
+        # Both original predictions and the selection remain in the same record.
+        payload["recommendation"] = deepcopy(payload[role])
+        payload["recommendation"]["predicted_treatment"] = "ALUMINUM SULFATE"
         self.treatment.load_validation_data(payload)
         self._navigate_to(self.treatment)

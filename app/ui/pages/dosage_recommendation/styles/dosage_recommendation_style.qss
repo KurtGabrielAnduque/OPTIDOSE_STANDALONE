@@ -353,3 +353,81 @@ QPushButton#ModalCloseBtn {
 }
 
 
+
+/* In-place comparison on the existing prediction card. */
+QLabel#PredictionRole {
+    background-color: #D1FAE5;
+    color: #065F46;
+    border-radius: 5px;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 6px;
+}
+QLabel#PredictionRole[alternative="true"] {
+    background-color: #E0E7FF;
+    color: #3730A3;
+}
+QPushButton#AlternativeBtn {
+    background-color: #232327;
+    border: 1px solid #71717A;
+    border-radius: 6px;
+    color: #FAFAFA;
+    padding: 4px 8px;
+    font-size: 11px;
+    font-weight: 600;
+}
+QPushButton#AlternativeBtn:hover, QPushButton#AlternativeBtn:focus {
+    border-color: #FFFFFF;
+    background-color: #3F3F46;
+}
+QLabel#PredictionWarning {
+    background-color: #FFFBEB;
+    color: #92400E;
+    border: 1px solid #FCD34D;
+    border-radius: 6px;
+    padding: 5px 7px;
+    font-size: 11px;
+    font-weight: 600;
+}
+QPushButton#PrimaryBlackBtn:disabled, QPushButton#AdvanceModelStyle:disabled {
+    background-color: #E4E4E7;
+    color: #52525B;
+    border: 1px solid #D4D4D8;
+}
+QLabel#HeaderNote[error="true"] {
+    color: #B91C1C;
+    font-weight: 600;
+}
+
+/* Keep the value and unit together in a compact row on small screens. */
+QLabel#TelemetryValue[longNumber="true"] {
+    font-size: 21px;
+}
+QFrame#LeftTelemetryColumn[compact="true"] QLabel#TelemetryLabel,
+QFrame#LeftTelemetryColumn[compact="true"] QLabel#SampleStatusText,
+QFrame#LeftTelemetryColumn[compact="true"] QLabel#SampleIdText,
+QFrame#LeftTelemetryColumn[compact="true"] QLabel#AnalyzedTimestamp {
+    font-size: 11px;
+}
+QFrame#LeftTelemetryColumn[compact="true"] QLabel#TelemetryValue,
+QFrame#LeftTelemetryColumn[compact="true"] QLabel#TelemetryValueEmpty {
+    font-size: 16px;
+}
+QFrame#LeftTelemetryColumn[compact="true"] QLabel#TelemetryUnit {
+    font-size: 10px;
+}
+
+/* Keep the comparison volume and warning visible at 800 x 500. */
+QFrame#PredictionMonolithCard[compact="true"] QLabel#DosageMainValue {
+    font-size: 30px;
+}
+QFrame#PredictionMonolithCard[compact="true"] QLabel#DosageMainUnit {
+    font-size: 20px;
+    padding-bottom: 3px;
+}
+QFrame#PredictionMonolithCard[compact="true"] QLabel#DispenseVolumeValue {
+    font-size: 17px;
+}
+QFrame#PredictionMonolithCard[compact="true"] QLabel#PredictionWarning {
+    padding: 3px 6px;
+}

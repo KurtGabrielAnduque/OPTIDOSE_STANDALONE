@@ -1,6 +1,14 @@
 from datetime import datetime
+
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QSizePolicy
+from PySide6.QtWidgets import (
+    QBoxLayout,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QSizePolicy,
+    QVBoxLayout,
+)
 
 TOP_ROW_PARAMS = [
     ("Turbidity", "turbidity", "NTU"),
@@ -47,6 +55,7 @@ class TelemetryCard(QFrame):
             self.value_lbl.setText(formatted)
             self.value_lbl.setObjectName("TelemetryValue")
 
+        self.value_lbl.setProperty("longNumber", len(self.value_lbl.text()) > 6)
         self.value_lbl.style().unpolish(self.value_lbl)
         self.value_lbl.style().polish(self.value_lbl)
 
@@ -60,10 +69,7 @@ class ParameterTable(QFrame):
 
     def _setup_ui(self) -> None:
         # TAKEOVER THE REMAINING SPACE
-        self.setSizePolicy(
-            QSizePolicy.Policy.Expanding,
-            QSizePolicy.Policy.Expanding
-        )
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -98,7 +104,7 @@ class ParameterTable(QFrame):
         row1.setSpacing(10)
         for label, key, unit in TOP_ROW_PARAMS:
             card = TelemetryCard(label, unit)
-            card.setSizePolicy( QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+            card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
             self._cards[key] = card
             row1.addWidget(card, stretch=1)
 
@@ -109,33 +115,60 @@ class ParameterTable(QFrame):
         row2.setSpacing(10)
         for label, key, unit in BOTTOM_ROW_PARAMS:
             card = TelemetryCard(label, unit)
-            card.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Expanding)
+            card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
             self._cards[key] = card
             row2.addWidget(card, stretch=1)
 
         root.addLayout(row2, stretch=1)
 
         # 4. Bottom Timestamp Caption
-        self.timestamp_lbl = QLabel("Awaiting raw-water sample analysis")
+        self.timestamp_lbl = QLabel("Awaiting water analysis")
         self.timestamp_lbl.setObjectName("AnalyzedTimestamp")
         root.addWidget(self.timestamp_lbl)
+        self._rows = (row1, row2)
+        self._id_prefix = id_prefix
+        self._compact = False
+
+    def set_compact(self, compact: bool) -> None:
+        """At narrow widths keep all five readings visible beside the dosage."""
+        if compact == self._compact:
+            return
+        self._compact = compact
+        direction = QBoxLayout.Direction
+        self._id_prefix.setVisible(not compact)
+        self.layout().setSpacing(4 if compact else 10)
+        for i, row in enumerate(self._rows, start=1):
+            row.setDirection(direction.TopToBottom if compact else direction.LeftToRight)
+            row.setSpacing(4 if compact else 10)
+            self.layout().setStretch(i, row.count() if compact else 1)
+        for card in self._cards.values():
+            layout = card.layout()
+            layout.setDirection(direction.LeftToRight if compact else direction.TopToBottom)
+            margins = (6, 2, 6, 2) if compact else (14, 10, 14, 10)
+            layout.setContentsMargins(*margins)
+            layout.setStretch(0, 1 if compact else 0)
+        self.setProperty("compact", compact)
+        for widget in self.findChildren(QLabel):
+            widget.style().unpolish(widget)
+            widget.style().polish(widget)
+            widget.updateGeometry()
 
     def set_state(self, state: str, data: dict | None = None) -> None:
         if state == "idle":
             self.sample_id_lbl.setText("Waiting for analysis")
             self.status_lbl.setText("Status: Ready")
-            self.timestamp_lbl.setText("Awaiting raw-water sample analysis")
+            self.timestamp_lbl.setText("Awaiting water analysis")
             for card in self._cards.values():
                 card.set_value(None)
 
         elif state == "analyzing":
             self.sample_id_lbl.setText("Pending...")
-            self.status_lbl.setText("Status: Analyzing Sample...")
-            self.timestamp_lbl.setText("Reading sensors and running ML inference...")
+            self.status_lbl.setText("Analyzing sample…")
+            self.timestamp_lbl.setText("Simulating water analysis…")
 
         elif state == "complete" and data:
             self.sample_id_lbl.setText(data.get("sample_ref_number", "--"))
-            self.status_lbl.setText("Status: Analysis Complete")
+            self.status_lbl.setText("Analysis complete")
 
             wq = data.get("raw_water_quality", {})
             for key, card in self._cards.items():
