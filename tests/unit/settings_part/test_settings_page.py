@@ -5,6 +5,7 @@ python -m unittest discover -s tests/unit/settings_part -p "test_settings_page.p
 
 import os
 from copy import deepcopy
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
@@ -152,15 +153,29 @@ class SettingsPageTests(TestCase):
 
     def test_philippine_time_for_utc_and_explicit_offsets(self):
         cases = {
-            "2026-11-19T10:15:59.009215Z": "Nov 19, 2026 • 6:15 PM",
-            "2026-01-04T12:00:00+08:00": "Jan 4, 2026 • 12:00 PM",
-            "2026-12-31T16:05:00+00:00": "Jan 1, 2027 • 12:05 AM",
-            "2026-11-19T05:15:00-05:00": "Nov 19, 2026 • 6:15 PM",
+            "2026-11-19T10:15:59.009215Z": "2026-11-19 18:15:59",
+            "2026-01-04T12:00:00+08:00": "2026-01-04 12:00:00",
+            "2026-12-31T16:05:00+00:00": "2027-01-01 00:05:00",
+            "2026-11-19T05:15:00-05:00": "2026-11-19 18:15:00",
         }
         for stamp, expected in cases.items():
             with self.subTest(stamp=stamp):
                 page = self.open_page({**settings_payload, "created_at": stamp})
                 self.assertEqual(page.date_lbl.text(), f"Created: {expected}")
+                self.assertEqual(page.date_lbl.toolTip(), "Philippine time (UTC+08:00)")
+                self.assertEqual(page._active_settings["created_at"], stamp)
+
+    def test_new_save_displays_local_time_and_retains_utc_in_settings(self):
+        page = self.open_page({**settings_payload, "created_at": "bad-date"})
+        self.assertEqual(page.date_lbl.text(), "Created: Unavailable")
+        self.assertEqual(page.date_lbl.toolTip(), "")
+        fixed = datetime(2026, 12, 31, 16, 5, 7, 123456, tzinfo=UTC)
+        with patch("app.utils.datetime_utils._now_utc", return_value=fixed):
+            self.submit(page)
+        self.assertEqual(page.date_lbl.text(), "Created: 2027-01-01 00:05:07")
+        self.assertEqual(page.date_lbl.toolTip(), "Philippine time (UTC+08:00)")
+        saved = page.settings_service.get_active_configuration()
+        self.assertEqual(saved["created_at"], "2026-12-31T16:05:07.123456Z")
 
     def test_missing_invalid_or_ambiguous_dates_keep_the_page_usable(self):
         seed = deepcopy(settings_payload)
@@ -169,6 +184,7 @@ class SettingsPageTests(TestCase):
             with self.subTest(stamp=stamp):
                 page = self.open_page(seed if stamp is None else {**seed, "created_at": stamp})
                 self.assertEqual(page.date_lbl.text(), "Created: Unavailable")
+                self.assertEqual(page.date_lbl.toolTip(), "")
                 self.assertTrue(page.active_badge.isVisible())
                 self.assertTrue(page.display_widget.isVisible())
 

@@ -1,3 +1,4 @@
+from copy import deepcopy
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, Signal
@@ -6,6 +7,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLayout,
+    QMessageBox,
     QPushButton,
     QScrollArea,
     QSizePolicy,
@@ -14,21 +16,29 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.mock_data.dosage_data import ALUM, RAW_SAMPLE_VOLUME_ML
-from app.mock_data.treatment_data import validation_result_data
+from app.mock_data.dosage_data import ALUM, RAW_SAMPLE_VOLUME_ML # constants
+from app.mock_data.treatment_data import validation_result_data # mock data
+from app.mock_services.mock_treatment_service import MockTreatmentService, checked_trial # mock treatment service layer
 from app.ui.pages.treatment.components.baseline_summary_bar import BaselineSummaryBar
 from app.ui.pages.treatment.components.dosage_adjustment_modal import DosageAdjustmentModal
 from app.ui.pages.treatment.components.treatment_action_bar import TreatmentActionBar
 from app.ui.pages.treatment.components.treatment_stage_view import TreatmentStageView
 
+from app.utils.dashboard_computations import TURBIDITY_LIMIT # threshold checker
+
+from app.utils.datetime_utils import get_current_utc_timestamp # shared date time utilitty
 
 class TreatmentPage(QFrame):
     go_to_analysis_requested = Signal()
     validation_session_saved = Signal(dict)
 
-    def __init__(self):
+    def __init__(self, *, records=None):
         super().__init__()
         self.setObjectName("TreatmentPageFrame")
+        self._saving = False
+        self.treatment_service = MockTreatmentService(records, parent=self)
+        self.treatment_service.session_saved.connect(self._on_session_saved)
+        self.treatment_service.save_failed.connect(self._on_save_failed)
 
         self._validation_data: dict | None = None
         self._trial_no = 1
@@ -226,8 +236,17 @@ class TreatmentPage(QFrame):
 
         return workspace
 
-    def load_validation_data(self, prediction_data: dict) -> None:
-        """Called by MainWindow when transitioning from DosageRecommendationPage."""
+    def _is_locked(self) -> bool:
+        return (
+            self._saving
+            or self._validation_data is None
+            or self._validation_data["validation"]["finished_session_at"] is not None
+        )
+
+    def load_validation_data(self, prediction_data: dict, *, procedure=None) -> None:
+        """Create an independent Treatment session from a prediction."""
+        if self._saving:
+            raise ValueError("Please wait for the current session to finish saving.")
         rec = prediction_data.get("recommendation") or {}
         if (
             rec.get("predicted_treatment") != ALUM
@@ -236,10 +255,46 @@ class TreatmentPage(QFrame):
             raise ValueError("Only aluminum sulfate can be validated.")
         conc = rec["concentration_configuration"]
 
+        # Prediction normally has no validation key. Accept an unused Part 1 template.
+        incoming = prediction_data.get("validation")
+        if incoming is None:
+            incoming = {}
+        if (
+            not isinstance(incoming, dict)
+            or incoming.get("session_started_at") is not None
+            or incoming.get("finished_session_at") is not None
+            or incoming.get("validation_trials")
+            or incoming.get("overall_status", "in_progress") != "in_progress"
+        ):
+            raise ValueError("An existing session cannot be loaded as a new prediction.")
+
+        request_id = prediction_data.get("analysis_request_id")
+        current = self._validation_data
+        if (
+            request_id
+            and current
+            and current.get("analysis_request_id") == request_id
+            and current["validation"]["session_started_at"] is not None
+        ):
+            return
+
+        if procedure is None:
+            procedure = incoming.get("treatment_procedure_configuration", {})
+
         self._coag_timer.stop()
         self._extraction_timer.stop()
         self._assess_timer.stop()
-        self._validation_data = prediction_data
+        self._validation_data = deepcopy(prediction_data)
+        self._validation_data["validation"] = {
+            "session_started_at": None,
+            "finished_session_at": None,
+            "treatment_procedure_configuration": deepcopy(procedure),
+            "validation_trials": [],
+            "final_validated_dosage": None,
+            "overall_status": "in_progress",
+        }
+
+        
         self._retest_pending = False
         self._trial_no = 1
         self._latest_trial = None
@@ -260,73 +315,98 @@ class TreatmentPage(QFrame):
         self.root_stack.setCurrentWidget(self.active_view)
 
     def _handle_start_coagulation(self) -> None:
+        if self._is_locked():
+            return
+
+        validation = self._validation_data["validation"]
+
+        first_start = validation["session_started_at"] is None
+        if not first_start and not self._retest_pending:
+            return
+
         if not self.action_bar.is_sample_secured():
             self.action_bar.show_warning(
                 "Please secure the 1L raw-water sample in the chamber first."
             )
             return
 
-        # Increment only when the next trial is actually starting
-        if self._retest_pending:
+        if first_start:
+            validation["session_started_at"] = get_current_utc_timestamp()
+        else:
             self._trial_no += 1
-            self._retest_pending = False
 
+        self._retest_pending = False
         self.trial_pill.setText(f"TRIAL {self._trial_no}")
-
         self.stage_view.set_stage("treating")
         self.action_bar.set_stage("treating")
-        self._coag_timer.start(2000)  # Simulated coagulation duration for UI preview
+        self._coag_timer.start(2000)
 
     def _on_coagulation_complete(self) -> None:
+        if self._is_locked():
+            return
         self.stage_view.set_stage("coagulation_complete")
         self.action_bar.set_stage("coagulation_complete")
 
     def _handle_start_assessment(self) -> None:
+        if self._is_locked():
+            return
         if not self.action_bar.is_sample_secured():
             self.action_bar.show_warning(
                 "Please place an empty jar for the transfer of the extracted clarified water."
             )
             return
-        # commands the esp32 to start the extraction process
-        # extraction phase
+        # Simulate extraction before taking the treated-water readings.
         self.stage_view.set_stage("extracting")
         self.action_bar.set_stage("extracting")
         self._extraction_timer.start(2000)
 
     def _on_extraction_complete(self) -> None:
-        # assessment phase
-        # after the extraction process it will send a status of analyzing just notify the user that extraction is complete
-        # but it will continue it self to the assessment
+        if self._is_locked():
+            return
         self.stage_view.set_stage("analyzing")
         self.action_bar.set_stage("analyzing")
         self._assess_timer.start(1500)  # Simulated treated-water sensor reading
 
     def _on_assessment_complete(self) -> None:
-        # The UI mock has two outcomes. Additional retests reuse the last example.
-        trials = validation_result_data[0]["validation"]["validation_trials"]
-        mock_idx = min(self._trial_no, len(trials)) - 1
-        template = trials[mock_idx]
-        if self._trial_no > len(trials):
+        if self._is_locked() or self._retest_pending:
+            return
+        validation = self._validation_data["validation"]
+        trials = validation["validation_trials"]
+        if len(trials) >= self._trial_no:
+            return
+
+        templates = validation_result_data[0]["validation"]["validation_trials"]
+        template = templates[min(self._trial_no, len(templates)) - 1]
+        if self._trial_no > len(templates):
             self.trial_pill.setText(f"TRIAL {self._trial_no} · REUSED MOCK")
 
-        self._latest_trial = {
-            **template,
-            "is_mock": True,
-            "mock_source_trial": template["trial_no"],
-            "trial_no": self._trial_no,
-            "applied_dosage": self._current_dosage,
-            "applied_volume": self._current_volume,
-        }
+        try:
+            trial = checked_trial({
+                "trial_no": self._trial_no,
+                "is_mock": True,
+                "mock_source_trial": template["trial_no"],
+                "applied_chemical": self._validation_data["recommendation"]["predicted_treatment"],
+                "applied_dosage": self._current_dosage,
+                "applied_volume": self._current_volume,
+                "resulting_water_quality": template.get("resulting_water_quality"),
+            })
+        except ValueError as exc:
+            self._latest_trial = None
+            self._on_coagulation_complete()
+            self.action_bar.show_warning(f"{exc} Repeat the assessment.")
+            return
 
-        # send the result of the system along with signal
-        initial_turb = float(
-            self._validation_data.get("raw_water_quality", {}).get("turbidity", 0.0)
-        )
-        self.stage_view.set_stage("results", self._latest_trial, initial_turb)
+        self._latest_trial = trial
+        if validation["session_started_at"] is None:
+            return  # A mock preview cannot create a session or enable saving.
+        trials.append(trial)
+
+        initial_turb = float(self._validation_data["raw_water_quality"]["turbidity"])
+        self.stage_view.set_stage("results", trial, initial_turb)
         self.action_bar.set_stage("results")
 
     def _open_adjust_modal(self) -> None:
-        if not self._validation_data:
+        if self._is_locked():
             return
         pred = float(self._validation_data.get("recommendation", {}).get("predicted_dosage", 0.0))
 
@@ -345,6 +425,8 @@ class TreatmentPage(QFrame):
         modal.deleteLater()
 
     def _on_dosage_adjusted(self, new_dosage: float, new_volume: float) -> None:
+        if self._is_locked():
+            return
         self._retest_pending = True
         self._current_dosage = new_dosage
         self._current_volume = new_volume
@@ -359,23 +441,58 @@ class TreatmentPage(QFrame):
         self.stage_view.set_stage("idle")
         self.action_bar.set_stage("retest_idle")
 
-    # Future UPDATE:
-    # Prevent premature finalization display
-    # when the operator clicks Accept & Save Validated Results. (WRONG IN ORDER)
-    """
-    Scenario that could fail the systemscenario:
-        1. Operator clicks Accept & Save.
-        2. UI displays "Validation Session Finalized & Saved".
-        3. Database encounters an error.
-        4. Nothing was actually saved.
-    """
+    def _confirm_above_target(self, ntu: float) -> bool:
+        buttons = QMessageBox.StandardButton
+        choice = QMessageBox.warning(
+            self,
+            "Turbidity above target",
+            f"Trial {self._trial_no} measured {ntu} NTU. The target is ≤ {TURBIDITY_LIMIT:g} NTU.\n\n"
+            "Finish and save this session as Not Validated? "
+            "No dosage will be marked as validated. Choose Cancel to continue testing.",
+            buttons.Save | buttons.Cancel,
+            buttons.Cancel,
+        )
+        return choice == buttons.Save
 
     def _handle_save_results(self) -> None:
-        if self._validation_data and self._latest_trial:
-            self.action_bar.set_stage("validated")
-            self.validation_session_saved.emit(
-                {
-                    "sample": self._validation_data,
-                    "final_trial": self._latest_trial,
-                }
+        if self._is_locked() or self._retest_pending or self._latest_trial is None:
+            return
+        validation = self._validation_data["validation"]
+        trials = validation["validation_trials"]
+        if (
+            validation["session_started_at"] is None
+            or len(trials) != self._trial_no
+            or not trials
+            or trials[-1] != self._latest_trial
+        ):
+            return
+
+        # Guard against a second click even while the confirmation dialog is open.
+        self._saving = True
+        try:
+            last = checked_trial(trials[-1])
+            above_target = last["status"] == "failed"
+            if above_target and not self._confirm_above_target(
+                last["resulting_water_quality"]["turbidity"]
+            ):
+                self._saving = False
+                return
+
+            self.action_bar.set_stage("saving")
+            self.treatment_service.save_session(
+                self._validation_data, above_target_confirmed=above_target
             )
+        except ValueError as exc:
+            self._on_save_failed(str(exc))
+
+    def _on_save_failed(self, message: str) -> None:
+        self.action_bar.set_stage("results")
+        QMessageBox.warning(self, "Session was not saved", message)
+        self._saving = False
+
+    def _on_session_saved(self, record: dict) -> None:
+        self._validation_data = deepcopy(record)
+        self._latest_trial = self._validation_data["validation"]["validation_trials"][-1]
+        self._saving = False
+        self.action_bar.set_stage("finished")
+        self.validation_session_saved.emit(deepcopy(record))

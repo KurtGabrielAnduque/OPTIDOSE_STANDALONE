@@ -1,4 +1,3 @@
-from datetime import datetime
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -9,6 +8,8 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QVBoxLayout,
 )
+
+from app.utils.datetime_utils import format_datetime
 
 TOP_ROW_PARAMS = [
     ("Turbidity", "turbidity", "NTU"),
@@ -154,6 +155,9 @@ class ParameterTable(QFrame):
             widget.updateGeometry()
 
     def set_state(self, state: str, data: dict | None = None) -> None:
+
+        self.timestamp_lbl.setToolTip("")
+
         if state == "idle":
             self.sample_id_lbl.setText("Waiting for analysis")
             self.status_lbl.setText("Status: Ready")
@@ -174,9 +178,12 @@ class ParameterTable(QFrame):
             for key, card in self._cards.items():
                 card.set_value(wq.get(key))
 
-            raw_ts = data.get("analyzed_at")
-            if raw_ts:
-                dt = datetime.fromisoformat(raw_ts)
-                self.timestamp_lbl.setText(f"Analyzed {dt.strftime('%d %b %Y, %H:%M UTC')}")
+            analyzed = format_datetime(data.get("analyzed_at"),fallback="")
+
+            if analyzed:
+                self.timestamp_lbl.setText(f"Analyzed {analyzed}")
+                self.timestamp_lbl.setToolTip("Philippine time (UTC+08:00)")
             else:
-                self.timestamp_lbl.setText("Analysis complete")
+                self.timestamp_lbl.setText(
+                    "Analysis time unavailable"
+                )

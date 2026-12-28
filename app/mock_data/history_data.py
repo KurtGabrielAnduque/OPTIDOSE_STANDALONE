@@ -31,10 +31,10 @@ history_dashboard_data = [
         },
         "validation": {
             "id": 1,
-            "session_started_at" : "2026-12-01T09:45:00",
+            "session_started_at" : "2026-12-01T01:45:00Z",
             "treatment_procedure_configuration": {
                 "id": 1,
-                "name": "Maynilad Standard Validation Procedure",
+                "name": "Kurt Gabriel A. Anduque",
                 "coagulation_config": {
                         "flash_mixing_speed": 185,
                         "flash_mixing_duration": 8,
@@ -117,10 +117,10 @@ history_dashboard_data = [
         },
         "validation": {
             "id": 2,
-            "session_started_at" : "2026-12-02T09:45:00",
+            "session_started_at" : "2026-12-02T01:45:00Z",
             "treatment_procedure_configuration": {
                 "id": 1,
-                "name": "Maynilad Standard Validation Procedure",
+                "name": "Kurt Gabriel A. Anduque",
                 "coagulation_config": {
                         "flash_mixing_speed": 185,
                         "flash_mixing_duration": 8,
@@ -188,10 +188,10 @@ history_dashboard_data = [
         },
         "validation": {
             "id": 3,
-            "session_started_at" : "2026-12-03T09:45:00",
+            "session_started_at" : "2026-12-03T01:45:00Z",
             "treatment_procedure_configuration": {
                 "id": 1,
-                "name": "Maynilad Standard Validation Procedure",
+                "name": "Kurt Gabriel A. Anduque",
                 "coagulation_config": {
                         "flash_mixing_speed": 185,
                         "flash_mixing_duration": 8,
@@ -287,10 +287,10 @@ history_dashboard_data = [
         },
         "validation": {
             "id": 4,
-            "session_started_at" : "2026-12-04T09:45:00",
+            "session_started_at" : "2026-12-04T01:45:00Z",
             "treatment_procedure_configuration": {
                 "id": 1,
-                "name": "Maynilad Standard Validation Procedure",
+                "name": "Kurt Gabriel A. Anduque",
                 "coagulation_config": {
                         "flash_mixing_speed": 185,
                         "flash_mixing_duration": 8,
@@ -358,10 +358,10 @@ history_dashboard_data = [
         },
         "validation": {
             "id": 5,
-            "session_started_at" : "2026-12-05T09:45:00",
+            "session_started_at" : "2026-12-05T01:45:00Z",
             "treatment_procedure_configuration": {
                 "id": 1,
-                "name": "Maynilad Standard Validation Procedure",
+                "name": "Kurt Gabriel A. Anduque",
                 "coagulation_config": {
                         "flash_mixing_speed": 185,
                         "flash_mixing_duration": 8,
@@ -457,10 +457,10 @@ history_dashboard_data = [
         },
         "validation": {
             "id": 6,
-            "session_started_at" : "2026-12-06T09:45:00",
+            "session_started_at" : "2026-12-06T01:45:00Z",
             "treatment_procedure_configuration": {
                 "id": 1,
-                "name": "Maynilad Standard Validation Procedure",
+                "name": "Kurt Gabriel A. Anduque",
                 "coagulation_config": {
                         "flash_mixing_speed": 185,
                         "flash_mixing_duration": 8,
@@ -528,10 +528,10 @@ history_dashboard_data = [
         },
         "validation": {
             "id": 7,
-            "session_started_at" : "2026-12-07T09:45:00",
+            "session_started_at" : "2026-12-07T01:45:00Z",
             "treatment_procedure_configuration": {
                 "id": 1,
-                "name": "Maynilad Standard Validation Procedure",
+                "name": "Kurt Gabriel A. Anduque",
                 "coagulation_config": {
                         "flash_mixing_speed": 185,
                         "flash_mixing_duration": 8,
@@ -613,10 +613,10 @@ history_dashboard_data = [
         },
         "validation": {
             "id": 8,
-            "session_started_at" : "2026-12-08T09:45:00",
+            "session_started_at" : "2026-12-08T01:45:00Z",
             "treatment_procedure_configuration": {
                 "id": 1,
-                "name": "Maynilad Standard Validation Procedure",
+                "name": "Kurt Gabriel A. Anduque",
                 "coagulation_config": {
                         "flash_mixing_speed": 185,
                         "flash_mixing_duration": 8,
@@ -684,10 +684,10 @@ history_dashboard_data = [
         },
         "validation": {
             "id": 9,
-            "session_started_at" : "2026-12-09T09:45:00",
+            "session_started_at" : "2026-12-09T01:45:00Z",
             "treatment_procedure_configuration": {
                 "id": 1,
-                "name": "Maynilad Standard Validation Procedure",
+                "name": "Kurt Gabriel A. Anduque",
                 "coagulation_config": {
                         "flash_mixing_speed": 185,
                         "flash_mixing_duration": 8,
@@ -783,10 +783,10 @@ history_dashboard_data = [
         },
         "validation": {
             "id": 10,
-            "session_started_at" : "2026-12-10T09:45:00",
+            "session_started_at" : "2026-12-10T01:45:00Z",
             "treatment_procedure_configuration": {
                 "id": 1,
-                "name": "Maynilad Standard Validation Procedure",
+                "name": "Kurt Gabriel A. Anduque",
                 "coagulation_config": {
                         "flash_mixing_speed": 185,
                         "flash_mixing_duration": 8,
@@ -854,10 +854,10 @@ history_dashboard_data = [
         },
         "validation": {
             "id": 11,
-            "session_started_at" : "2026-12-11T09:45:00",
+            "session_started_at" : "2026-12-11T01:45:00Z",
             "treatment_procedure_configuration": {
                 "id": 1,
-                "name": "Maynilad Standard Validation Procedure",
+                "name": "Kurt Gabriel A. Anduque",
                 "coagulation_config": {
                         "flash_mixing_speed": 185,
                         "flash_mixing_duration": 8,
@@ -939,10 +939,10 @@ history_dashboard_data = [
         },
         "validation": {
             "id": 12,
-            "session_started_at" : "2026-12-12T09:45:00",
+            "session_started_at" : "2026-12-12T01:45:00Z",
             "treatment_procedure_configuration": {
                 "id": 1,
-                "name": "Maynilad Standard Validation Procedure",
+                "name": "Kurt Gabriel A. Anduque",
                 "coagulation_config": {
                         "flash_mixing_speed": 185,
                         "flash_mixing_duration": 8,
@@ -1010,10 +1010,10 @@ history_dashboard_data = [
         },
         "validation": {
             "id": 13,
-            "session_started_at" : "2026-12-13T09:45:00",
+            "session_started_at" : "2026-12-13T01:45:00Z",
             "treatment_procedure_configuration": {
                 "id": 1,
-                "name": "Maynilad Standard Validation Procedure",
+                "name": "Kurt Gabriel A. Anduque",
                 "coagulation_config": {
                         "flash_mixing_speed": 185,
                         "flash_mixing_duration": 8,
@@ -1109,10 +1109,10 @@ history_dashboard_data = [
         },
         "validation": {
             "id": 14,
-            "session_started_at" : "2026-12-14T09:45:00",
+            "session_started_at" : "2026-12-14T01:45:00Z",
             "treatment_procedure_configuration": {
                 "id": 1,
-                "name": "Maynilad Standard Validation Procedure",
+                "name": "Kurt Gabriel A. Anduque",
                 "coagulation_config": {
                         "flash_mixing_speed": 185,
                         "flash_mixing_duration": 8,
@@ -1180,10 +1180,10 @@ history_dashboard_data = [
         },
         "validation": {
             "id": 15,
-            "session_started_at" : "2026-12-15T09:45:00",
+            "session_started_at" : "2026-12-15T01:45:00Z",
             "treatment_procedure_configuration": {
                 "id": 1,
-                "name": "Maynilad Standard Validation Procedure",
+                "name": "Kurt Gabriel A. Anduque",
                 "coagulation_config": {
                         "flash_mixing_speed": 185,
                         "flash_mixing_duration": 8,
@@ -1251,10 +1251,10 @@ history_dashboard_data = [
         },
         "validation": {
             "id": 16,
-            "session_started_at" : "2026-12-16T09:45:00",
+            "session_started_at" : "2026-12-16T01:45:00Z",
             "treatment_procedure_configuration": {
                 "id": 1,
-                "name": "Maynilad Standard Validation Procedure",
+                "name": "Kurt Gabriel A. Anduque",
                 "coagulation_config": {
                         "flash_mixing_speed": 185,
                         "flash_mixing_duration": 8,
@@ -1322,10 +1322,10 @@ history_dashboard_data = [
         },
         "validation": {
             "id": 17,
-            "session_started_at" : "2026-12-17T09:45:00",
+            "session_started_at" : "2026-12-17T01:45:00Z",
             "treatment_procedure_configuration": {
                 "id": 1,
-                "name": "Maynilad Standard Validation Procedure",
+                "name": "Kurt Gabriel A. Anduque",
                 "coagulation_config": {
                         "flash_mixing_speed": 185,
                         "flash_mixing_duration": 8,
@@ -1407,10 +1407,10 @@ history_dashboard_data = [
         },
         "validation": {
             "id": 18,
-            "session_started_at" : "2026-12-18T09:45:00",
+            "session_started_at" : "2026-12-18T01:45:00Z",
             "treatment_procedure_configuration": {
                 "id": 1,
-                "name": "Maynilad Standard Validation Procedure",
+                "name": "Kurt Gabriel A. Anduque",
                 "coagulation_config": {
                         "flash_mixing_speed": 185,
                         "flash_mixing_duration": 8,
@@ -1478,10 +1478,10 @@ history_dashboard_data = [
         },
         "validation": {
             "id": 19,
-            "session_started_at" : "2026-12-01T19:45:00",
+            "session_started_at" : "2026-12-01T11:45:00Z",
             "treatment_procedure_configuration": {
                 "id": 1,
-                "name": "Maynilad Standard Validation Procedure",
+                "name": "Kurt Gabriel A. Anduque",
                 "coagulation_config": {
                         "flash_mixing_speed": 185,
                         "flash_mixing_duration": 8,
@@ -1577,10 +1577,10 @@ history_dashboard_data = [
         },
         "validation": {
             "id": 20,
-            "session_started_at" : "2026-12-20T09:45:00",
+            "session_started_at" : "2026-12-20T01:45:00Z",
             "treatment_procedure_configuration": {
                 "id": 1,
-                "name": "Maynilad Standard Validation Procedure",
+                "name": "Kurt Gabriel A. Anduque",
                 "coagulation_config": {
                         "flash_mixing_speed": 185,
                         "flash_mixing_duration": 8,

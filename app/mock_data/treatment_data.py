@@ -3,6 +3,7 @@ final_data_for_prediction_page = [
     {
         "id": 1,
         "sample_ref_number": "SMPL-0001",
+        "analyzed_at": "2026-09-17T01:00:00Z",
         "raw_water_quality": {
             "turbidity": 200,
             "ph": 6.0,
@@ -29,7 +30,6 @@ final_data_for_prediction_page = [
             },
         },
         "status": "prediction_complete",
-        "analyzed_at": "2026-09-17T09:00:00",
     }
 ]
 
@@ -38,6 +38,7 @@ initial_validation_data = [
     {
         "id": 1,
         "sample_ref_number": "SMPL-0001",
+        "analyzed_at": "2026-09-17T01:00:00Z",
         "raw_water_quality": {
             "turbidity": 200,
             "ph": 6.0,
@@ -65,10 +66,10 @@ initial_validation_data = [
         },
         "validation": {
             "id": 1,
-            "session_started_at" : "2026-09-17T09:45:00",
+            "session_started_at" : None,
             "treatment_procedure_configuration": {
                 "id": 1,
-                "name": "Maynilad Standard Validation Procedure",
+                "name": "Kurt Gabriel Anduque",
                 "coagulation_config": {
                         "flash_mixing_speed": 185,
                         "flash_mixing_duration": 8,
@@ -96,7 +97,6 @@ initial_validation_data = [
             "validation_trials": [],
             "final_validated_dosage": None,
             "overall_status": "in_progress",
-            "validated_at": None,
         },
     }
 ]
@@ -106,6 +106,7 @@ validation_result_data = [
     {
         "id": 1,
         "sample_ref_number": "SMPL-0001",
+        "analyzed_at": "2026-09-17T01:00:00Z",
         "raw_water_quality": {
             "turbidity": 200,
             "ph": 6.0,
@@ -133,10 +134,10 @@ validation_result_data = [
         },
         "validation": {
             "id": 1,
-            "session_started_at" : "2026-09-17T09:45:00",
+            "session_started_at": "2026-09-17T01:45:00Z",
             "treatment_procedure_configuration": {
                 "id": 1,
-                "name": "Maynilad Standard Validation Procedure",
+                "name": "Kurt Gabriel Anduque",
                 "coagulation_config": {
                         "flash_mixing_speed": 185,
                         "flash_mixing_duration": 8,

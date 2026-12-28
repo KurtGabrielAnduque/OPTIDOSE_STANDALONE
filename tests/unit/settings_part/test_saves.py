@@ -194,7 +194,7 @@ class PageSaves(TestCase):
 
     def test_utc_timestamp_displays_manila_date(self):
         self.setup_page({**settings_payload, "created_at": "2026-11-19T16:00:00Z"})
-        self.assertEqual(self.page.date_lbl.text(), "Created: Nov 20, 2026 • 12:00 AM")
+        self.assertEqual(self.page.date_lbl.text(), "Created: 2026-11-20 00:00:00")
 
 
 class MockSaves(TestCase):

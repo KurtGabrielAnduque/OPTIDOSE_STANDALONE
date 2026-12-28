@@ -3,7 +3,9 @@
 import os
 import unittest
 from copy import deepcopy
+from datetime import UTC, datetime
 from pathlib import Path
+from unittest.mock import patch
 
 from PySide6.QtCore import QCoreApplication, QEvent, QTimer
 from PySide6.QtGui import QFontDatabase
@@ -63,6 +65,66 @@ class PredictionCardTests(QtCase):
         self.page.validate_dosage_requested.connect(self.received.append)
         self.manual = dict(advanced_dosage_recommendation_payload["raw_water_quality"])
         settle()
+
+    def test_analysis_time_converts_offsets_and_keeps_original_timestamp(self):
+        label = self.page.parameter_table.timestamp_lbl
+        cases = {
+            "2026-12-27T17:05:00Z": "2026-12-28 01:05:00",
+            "2026-12-28T01:05:00+08:00": "2026-12-28 01:05:00",
+            "2026-12-27T12:05:00-05:00": "2026-12-28 01:05:00",
+            "2026-12-31T15:59:59.999999Z": "2026-12-31 23:59:59",
+            "2026-12-31T16:00:00+00:00": "2027-01-01 00:00:00",
+        }
+        for stamp, expected in cases.items():
+            with self.subTest(stamp=stamp):
+                sample = dict(dosage_recommendation_payload, analyzed_at=stamp)
+                self.page.show_prediction(sample)
+                self.assertEqual(label.text(), f"Analyzed {expected}")
+                self.assertEqual(label.toolTip(), "Philippine time (UTC+08:00)")
+                self.assertEqual(self.page._current_data["analyzed_at"], stamp)
+                self.assertEqual(sample["analyzed_at"], stamp)
+
+    def test_unavailable_analysis_time_clears_previous_label_and_keeps_results(self):
+        table = self.page.parameter_table
+        missing = object()
+        for stamp in (missing, None, "", "bad-date", 1234, "2026-12-28T00:01:02"):
+            with self.subTest(stamp=stamp):
+                self.page.show_prediction(dosage_recommendation_payload)
+                sample = deepcopy(dosage_recommendation_payload)
+                if stamp is missing:
+                    sample.pop("analyzed_at")
+                else:
+                    sample["analyzed_at"] = stamp
+                self.page.show_prediction(sample)
+                self.assertEqual(table.timestamp_lbl.text(), "Analysis time unavailable")
+                self.assertEqual(table.timestamp_lbl.toolTip(), "")
+                self.assertEqual(table.status_lbl.text(), "Analysis complete")
+                self.assertEqual(self.card.dosage_val_lbl.text(), "28.00")
+                self.assertEqual(table._cards["ph"].value_lbl.text(), "6.00")
+
+    def test_idle_and_analyzing_clear_the_previous_timezone_tooltip(self):
+        table = self.page.parameter_table
+        for state, expected in (
+            ("idle", "Awaiting water analysis"),
+            ("analyzing", "Simulating water analysis…"),
+        ):
+            with self.subTest(state=state):
+                self.page.show_prediction(dosage_recommendation_payload)
+                self.assertTrue(table.timestamp_lbl.toolTip())
+                table.set_state(state)
+                self.assertEqual(table.timestamp_lbl.text(), expected)
+                self.assertEqual(table.timestamp_lbl.toolTip(), "")
+
+    def test_advanced_prediction_preserves_timestamp_when_comparing_chemicals(self):
+        fixed = datetime(2026, 12, 31, 16, 5, 7, 123456, tzinfo=UTC)
+        with patch("app.utils.datetime_utils._now_utc", return_value=fixed):
+            self.page._handle_advance_model_submit(self.manual)
+        label = self.page.parameter_table.timestamp_lbl
+        self.assertEqual(label.text(), "Analyzed 2027-01-01 00:05:07")
+        self.card.alt_btn.click()
+        self.assertEqual(label.text(), "Analyzed 2027-01-01 00:05:07")
+        self.assertEqual(label.toolTip(), "Philippine time (UTC+08:00)")
+        self.assertEqual(self.page._current_data["analyzed_at"], "2026-12-31T16:05:07.123456Z")
 
     def test_chamber_confirmation_required_for_standard_only(self):
         self.bar.start_btn.click()
@@ -369,6 +431,9 @@ class TreatmentHandoffTests(QtCase):
             self.window.resize(*size)
             settle()
             panel = self.page.prediction_panel
+            stamp = self.page.parameter_table.timestamp_lbl
+            self.assertTrue(stamp.isVisible())
+            self.assertGreaterEqual(stamp.width(), stamp.minimumSizeHint().width())
             self.assertTrue(self.page.rect().contains(panel.geometry()))
             self.assertTrue(panel.warning_lbl.isVisible())
             self.assertTrue(panel.rect().contains(panel.warning_lbl.geometry()))

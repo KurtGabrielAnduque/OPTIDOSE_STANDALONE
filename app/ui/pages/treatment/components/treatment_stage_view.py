@@ -259,8 +259,11 @@ class TreatmentStageView(QStackedWidget):
         # extraction of clarified water
         if stage == "results" and trial:
             resulting_water_quality = trial.get("resulting_water_quality", {})
-            final_turb = float(resulting_water_quality.get("turbidity", 0.0))
-            passed = final_turb <= 5.00 # treshold for verification of the final turbidity
+            final_turb = resulting_water_quality["turbidity"] 
+            passed = trial["status"] == "passed"
+            ntu_text = f"{final_turb:.2f}"
+            if not passed and ntu_text == "5.00":
+                ntu_text = str(final_turb)
 
             self.turbidity_hero.setObjectName("TurbidityHeroPassed" if passed else "TurbidityHeroFailed")
             self.criterion_badge.setObjectName("BadgePassed" if passed else "BadgeFailed")
@@ -270,10 +273,10 @@ class TreatmentStageView(QStackedWidget):
                 w.style().unpolish(w)
                 w.style().polish(w)
 
-            self.final_turb_lbl.setText(f"{final_turb:.2f}")
+            self.final_turb_lbl.setText(ntu_text)
             reduction = ((initial_turbidity - final_turb) / initial_turbidity * 100) if initial_turbidity > 0 else 0.0
             self.reduction_lbl.setText(f"{reduction:.1f}% Turbidity Reduction")
-            self.comparison_lbl.setText(f"Initial: {initial_turbidity:.2f} NTU  →  Final: {final_turb:.2f} NTU")
+            self.comparison_lbl.setText(f"Initial: {initial_turbidity:.2f} NTU  →  Final: {ntu_text} NTU")
 
             for key, lbl in self._post_tiles.items():
                 val = resulting_water_quality.get(key)

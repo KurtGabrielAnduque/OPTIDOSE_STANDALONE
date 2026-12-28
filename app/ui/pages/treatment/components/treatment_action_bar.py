@@ -85,14 +85,14 @@ class TreatmentActionBar(QFrame):
         self.adjust_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.adjust_btn.clicked.connect(self.adjust_dosage_clicked.emit)
 
-        self.save_btn = QPushButton("Accept & Save Validated Results")
+        self.save_btn = QPushButton("Finish and Save Session")  
         self.save_btn.setObjectName("PrimaryBlackBtn")
         self.save_btn.setFixedHeight(42)
         self.save_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.save_btn.clicked.connect(self.save_results_clicked.emit)
 
         # Validated / Finalized Banner
-        self.finalized_lbl = QLabel("✓  Validation Session Finalized & Saved to Treatment Logs")
+        self.finalized_lbl = QLabel("✓  Session saved in memory until the app closes")
         self.finalized_lbl.setObjectName("FinalizedBanner")
         self.finalized_lbl.setFixedHeight(42)
         self.finalized_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -194,5 +194,9 @@ class TreatmentActionBar(QFrame):
             self.adjust_btn.show()
             self.save_btn.show()
 
-        elif stage == "validated":
+        elif stage == "saving":
+            self.busy_btn.setText("Saving session…")
+            self.busy_btn.show()
+
+        elif stage == "finished":
             self.finalized_lbl.show()

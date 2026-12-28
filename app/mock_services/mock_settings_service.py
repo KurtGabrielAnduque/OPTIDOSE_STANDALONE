@@ -1,7 +1,7 @@
 """In-memory Settings service for the UI. No database or ESP32 calls."""
 
 from copy import deepcopy
-from datetime import datetime, timezone
+from app.utils.datetime_utils import get_current_utc_timestamp
 from math import isfinite
 
 from PySide6.QtCore import QObject, QTimer, Signal, Slot
@@ -66,7 +66,7 @@ class MockSettingsService(QObject):
             "id": next_id,
             **data,
             "is_active": True,
-            "created_at": datetime.now(timezone.utc).isoformat(),
+            "created_at": get_current_utc_timestamp(),
         }
         for record in self._records:
             record["is_active"] = False

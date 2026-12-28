@@ -1,4 +1,4 @@
-from PySide6.QtCore import QDate, Qt, Signal
+from PySide6.QtCore import QDate, QSignalBlocker, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QDateEdit,
     QFrame,
@@ -9,6 +9,9 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 from app.ui.pages.history.components.ntu_range_modal import NtuRangeModal
+
+# LETS IMPORT THE SHARED DATE UTILITY
+from app.utils.datetime_utils import format_date, get_current_manila_date
 
 
 class HistoryFilterBar(QFrame):
@@ -22,7 +25,14 @@ class HistoryFilterBar(QFrame):
         self._max_ntu: float | None = None
         self._date_filter_active = False
 
-        self._setup_ui()
+        self._setup_ui() 
+        self._refresh_today() # get today date
+
+        self._today_timer = QTimer(self)
+        self._today_timer.timeout.connect(self._refresh_today)
+        self._today_timer.start(60_000)
+        # Every 60 seconds, the application checks the current Manila date. 
+        # This accommodates situations where OptiDose remains open overnight.
 
     def _setup_ui(self) -> None:
         layout = QHBoxLayout(self)
@@ -39,11 +49,12 @@ class HistoryFilterBar(QFrame):
 
         today_tag = QLabel("TODAY")
         today_tag.setObjectName("TodayEyebrow")
-        today_val = QLabel(QDate.currentDate().toString("MMM dd, yyyy"))
-        today_val.setObjectName("TodayDateValue")
+        self.today_val = QLabel()
+        self.today_val.setObjectName("TodayDateValue")
+        self.today_val.setToolTip("Philippine time (UTC+08:00)")
 
         t_layout.addWidget(today_tag)
-        t_layout.addWidget(today_val)
+        t_layout.addWidget(self.today_val)
         layout.addWidget(today_box)
 
         # 2. Search Bar (Sample ID or Status)
@@ -72,11 +83,15 @@ class HistoryFilterBar(QFrame):
         d_layout.setContentsMargins(8, 0, 6, 0)
         d_layout.setSpacing(4)
 
-        self.date_edit = QDateEdit(QDate.currentDate())
+        self.date_edit = QDateEdit()
         self.date_edit.setObjectName("DateFilterEditInactive")
         self.date_edit.setDisplayFormat("yyyy-MM-dd")
         self.date_edit.setCalendarPopup(True)
         self.date_edit.dateChanged.connect(self._on_date_picked)
+
+        calendar = self.date_edit.calendarWidget()
+        calendar.clicked.connect(self._on_calendar_confirmed)
+        calendar.activated.connect(self._on_calendar_confirmed)
 
         self.clear_date_btn = QPushButton("✕")
         self.clear_date_btn.setObjectName("ClearDateBtn")
@@ -124,6 +139,8 @@ class HistoryFilterBar(QFrame):
 
     def clear_date_filter(self) -> None:
         self._date_filter_active = False
+        self._refresh_today() # after clearning date filter we must refresh the date presentation
+
         self.date_box.setObjectName("DateFilterBox")
         self.date_edit.setObjectName("DateFilterEditInactive")
         self.clear_date_btn.hide()
@@ -151,3 +168,23 @@ class HistoryFilterBar(QFrame):
             "max_ntu": self._max_ntu,
             "date": self.date_edit.date().toString("yyyy-MM-dd") if self._date_filter_active else None,
         }
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self._refresh_today()
+
+    def _refresh_today(self) -> None:
+        today = get_current_manila_date()
+        self.today_val.setText(format_date(today))
+
+        if not self._date_filter_active:
+            current = QDate(today.year, today.month, today.day)
+
+            if self.date_edit.date() != current:
+                with QSignalBlocker(self.date_edit):
+                    self.date_edit.setDate(current)
+
+    def _on_calendar_confirmed(self, selected: QDate) -> None:
+        # Selecting the displayed date does not emit dateChanged.
+        if not self._date_filter_active and selected == self.date_edit.date():
+            self._on_date_picked(selected)

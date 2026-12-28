@@ -1,4 +1,4 @@
-from datetime import datetime
+from html import escape
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -16,6 +16,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
+from app.utils.datetime_utils import format_datetime # shared date time utitlity
 
 from app.ui.pages.settings.components.kpi_metric_box import KpiMetricBox
 from app.utils.dosage_utils import calculate_stock_concentration, format_amount
@@ -78,29 +80,28 @@ class HistoryDetailModal(QDialog):
         sample_lbl = QLabel(f"Sample {record.get('sample_ref_number', '--')}")
         sample_lbl.setObjectName("ModalTitle")
 
-        ts_str = self._format_ts(val.get("session_started_at"))
-        sub_lbl1 = QLabel(
-            f"<span style='font-weight: 700; color: #09090B;'>Session Started:</span> {ts_str}"
-        )
-        sub_lbl1.setObjectName("ModalDesc")
-
-        sub_lbl2 = QLabel(
-            f"<span style='font-weight: 700; color: #09090B;'>Operator Name:</span> "
-            f"{proc.get('name', '')}"
-        )
-        sub_lbl2.setObjectName("ModalDesc")
-
         title_col.addWidget(sample_lbl)
-        title_col.addWidget(sub_lbl1)
-        title_col.addWidget(sub_lbl2)
 
-        operator_name = val.get("operator_name") or record.get("operator_name")
-        if operator_name:
-            op_lbl = QLabel(
-                f"<span style='font-weight: 700; color: #09090B;'>Operator:</span> {operator_name}"
+        def add_header_line(caption: str, value: str) -> QLabel:
+            label = QLabel(
+                f"<span style='font-weight: 700; color: #09090B;'>{caption}:</span> "
+                f"{escape(value)}"
             )
-            op_lbl.setObjectName("ModalDesc")
-            title_col.addWidget(op_lbl)
+            label.setObjectName("ModalDesc")
+            title_col.addWidget(label)
+            return label
+
+        session_text = format_datetime(val.get("session_started_at"))
+        session_lbl = add_header_line("Session Started", session_text)
+
+        if session_text != "Unavailable":
+            session_lbl.setToolTip("Philippine time (UTC+08:00)")
+
+        # get the operator name in treatment_procedure_configuration
+        operator = str(proc.get("name") or "").strip()
+        if operator:
+            add_header_line("Operator", operator)
+
 
         status_raw = str(val.get("overall_status") or "in_progress").strip().lower()
         status_badge = QLabel(status_raw.replace("_", " ").upper())
@@ -264,8 +265,11 @@ class HistoryDetailModal(QDialog):
                 t_turb = _safe_float(t_rwq.get("turbidity"))
                 t_dose = _safe_float(t.get("applied_dosage"))
                 t_vol = _safe_float(t.get("applied_volume"))
-                t_chem = str(t.get("applied_chemical") or predicted_treatment).replace("_", " ")
 
+                #
+                chemical = str(t.get("applied_chemical") or "").strip()
+                t_chem = escape(chemical.replace("_", " ") or "Not recorded")
+                
                 dose_str = f"{t_dose:.2f} mg/L" if t_dose is not None else "—"
                 vol_str = f"{t_vol:.2f} mL" if t_vol is not None else "—"
                 turb_str = f"{t_turb:.2f} NTU" if t_turb is not None else "—"
@@ -518,11 +522,4 @@ class HistoryDetailModal(QDialog):
         col.addWidget(val)
         parent_layout.addLayout(col, stretch=1)
 
-    @staticmethod
-    def _format_ts(iso_str: str | None) -> str:
-        if not iso_str:
-            return "Pending"
-        try:
-            return datetime.fromisoformat(iso_str).strftime("%b %d, %Y at %I:%M %p")
-        except ValueError:
-            return iso_str
+

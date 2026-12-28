@@ -8,6 +8,8 @@ from app.ui.pages.history.components.history_filter_bar import HistoryFilterBar
 from app.ui.pages.history.components.history_table import HistoryTable
 from app.ui.pages.history.components.history_detail_modal import HistoryDetailModal
 
+from app.utils.datetime_utils import convert_to_manila_time # import from  shared time utility
+
 
 
 class HistoryPage(QFrame):
@@ -114,7 +116,7 @@ class HistoryPage(QFrame):
             sample_id = str(item.get("sample_ref_number") or "").lower()
             status = str(val.get("overall_status") or "").lower()
 
-            # 1. Search filter (Sample ID or Status)
+            # Search filter (Sample ID or Status)
             if search:
                 if search_status:
                     if status != search_status:
@@ -122,13 +124,13 @@ class HistoryPage(QFrame):
                 elif search not in sample_id and search not in status:
                     continue
 
-            # 2. Date filter (YYYY-MM-DD prefix of session_started_at)
+            # Filter by the session's Philippine calendar date.
             if selected_date:
-                session_started_at = val.get("session_started_at") or ""
-                if not session_started_at.startswith(selected_date):
+                local_start = convert_to_manila_time(val.get("session_started_at"))
+                if local_start is None or local_start.date().isoformat() != selected_date:
                     continue
 
-            # 3. Final Turbidity (NTU) Range filter
+            # Final Turbidity (NTU) Range filter
             if min_ntu is not None or max_ntu is not None:
                 if not trials:
                     continue

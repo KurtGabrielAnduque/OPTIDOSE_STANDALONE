@@ -16,6 +16,7 @@ DATETIME_FORMAT = f"{DATE_FORMAT} {TIME_FORMAT}"
 # Check the input format separately because fromisoformat() accepts extra forms
 # such as unusual separators and can normalize malformed offsets like +07:60.
 _DATE = r"[0-9]{4}-[0-9]{2}-[0-9]{2}"
+
 _TIMESTAMP = re.compile(
     _DATE
     + r"[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?"
@@ -27,6 +28,9 @@ def _now_utc() -> datetime:
     """Use one clock for both the service timestamp and the local date."""
     return datetime.now(UTC)
 
+def get_current_manila_date() -> date:
+    """Return today's date in the Philippines regardless of the PC timezone."""
+    return _now_utc().astimezone(MANILA_TZ).date()
 
 def get_current_utc_timestamp() -> str:
     """Return the current UTC timestamp ending in Z, preserving microseconds."""
@@ -102,6 +106,3 @@ def format_time(value: str | datetime | None, *, fallback: str = "Unavailable") 
     return local.strftime(TIME_FORMAT) if local is not None else fallback
 
 
-def get_current_manila_date() -> date:
-    """Return today's date in the Philippines regardless of the PC timezone."""
-    return _now_utc().astimezone(MANILA_TZ).date()

@@ -1,8 +1,15 @@
-from datetime import datetime, timedelta, timezone
 import math
+from datetime import date, datetime, timedelta
+
+from app.utils.datetime_utils import (
+    MANILA_TZ,
+    convert_to_manila_time,
+    format_date,
+    format_datetime,
+    get_current_manila_date,
+)
 
 TURBIDITY_LIMIT = 5.0
-MANILA_TZ = timezone(timedelta(hours=8))
 
 RAW_PARAMETERS = [
     {"key": "turbidity", "label": "Turbidity", "unit": "NTU"},
@@ -75,41 +82,27 @@ def format_measurement(value: float | None, unit: str = "", decimals: int = 2) -
 # --------------------------------------------------
 
 def parse_session_timestamp(value) -> datetime | None:
-    if not value:
-        return None
-    if isinstance(value, datetime):
-        return value.astimezone(MANILA_TZ) if value.tzinfo else value.replace(tzinfo=MANILA_TZ)
-    if not isinstance(value, str):
-        return None
-
-    text = value.strip()
-    if text.endswith("Z"):
-        text = text[:-1] + "+00:00"
-    try:
-        dt = datetime.fromisoformat(text)
-        return dt.astimezone(MANILA_TZ) if dt.tzinfo else dt.replace(tzinfo=MANILA_TZ)
-    except ValueError:
-        return None
+    return convert_to_manila_time(value)
 
 
 def get_week_start_key(value=None) -> str:
-    dt = datetime.now(MANILA_TZ) if value is None else parse_session_timestamp(value)
-    if dt is None:
-        dt = datetime.now(MANILA_TZ)
-    monday = dt.date() - timedelta(days=dt.weekday())
+    # The selector supplies a calendar date, while sessions supply an instant.
+    day_text = format_date(value, fallback="")
+    day = date.fromisoformat(day_text) if day_text else get_current_manila_date()
+
+    monday = day - timedelta(days=day.weekday())
     return monday.isoformat()
 
 
 def format_session_start(dt: datetime | None) -> str:
-    if dt is None:
-        return "Start time unavailable"
-    return dt.strftime("%b %d, %Y · %I:%M %p")
+    return format_datetime(dt)
 
 
 def format_week_range(week_key: str) -> str:
-    start = datetime.fromisoformat(week_key).date()
-    end = start + timedelta(days=6)
-    return f"{start.strftime('%b %d, %Y')} – {end.strftime('%b %d, %Y')}"
+    start = date.fromisoformat(week_key)
+    end = start + min(timedelta(days=6), date.max - start)
+
+    return f"{format_date(start)} – {format_date(end)}"
 
 
 # --------------------------------------------------
@@ -166,9 +159,7 @@ def normalize_sessions(data: list[dict] | None) -> list[dict]:
             None,
         )
 
-        dt = parse_session_timestamp(
-            validation.get("session_started_at") or validation.get("validated_at")
-        )
+        dt = parse_session_timestamp(validation.get("session_started_at"))
         sample_id = str(item.get("sample_ref_number") or f"Session {idx + 1}")
 
         raw_map = {}

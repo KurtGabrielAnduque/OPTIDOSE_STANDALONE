@@ -2,6 +2,7 @@ from copy import deepcopy
 
 from PySide6.QtWidgets import QHBoxLayout, QMainWindow, QStackedWidget, QWidget
 
+from app.mock_data.history_data import history_dashboard_data
 from app.mock_services.mock_prediction_service import MockPredictionService
 from app.mock_data.settings_payload import settings_payload
 from app.ui.components.navigation_bar import NavigationBar
@@ -32,8 +33,9 @@ class MainWindow(QMainWindow):
 
         # Setup all pages
         self.dashboard = DashBoardPage()
-        self.treatment = TreatmentPage()
+        self.treatment = TreatmentPage(records = history_dashboard_data)
         self.history = HistoryPage()
+        self.treatment.validation_session_saved.connect(self._refresh_treatment_records)
         self.settings = SettingsPage(active_settings=settings_payload)
         self.prediction_service = MockPredictionService(
             self.settings.settings_service.get_active_configuration, parent=self
@@ -104,5 +106,19 @@ class MainWindow(QMainWindow):
         # The Treatment summary still reads its own copy of the selected recommendation.
         payload = deepcopy(prediction_data)
         payload["recommendation"] = target
-        self.treatment.load_validation_data(payload)
+
+        # access the current active settings get their current configuratino
+        # save it as a settings used by the session
+        settings = self.settings.settings_service.get_active_configuration()
+        procedure = {key: deepcopy(settings[key]) for key in ("id", "name", "coagulation_config")}
+        try:
+            self.treatment.load_validation_data(payload, procedure=procedure)
+        except ValueError as exc:
+            self.dosage_recommendation.show_notice(str(exc))
+            return
         self._navigate_to(self.treatment)
+
+    def _refresh_treatment_records(self, _saved_record: dict) -> None:
+        records = self.treatment.treatment_service.list_records()
+        self.history.set_records(records)
+        self.dashboard.set_data(records)

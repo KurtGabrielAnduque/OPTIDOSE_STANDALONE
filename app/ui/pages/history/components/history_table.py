@@ -1,4 +1,4 @@
-from datetime import datetime
+
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QFrame,
@@ -9,6 +9,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
+from app.utils.datetime_utils import format_datetime # import the shared date time utility
 
 # (Header Label, Stretch Weight, Horizontal Alignment)
 COLUMN_SPECS = [
@@ -54,8 +56,7 @@ class HistoryRowButton(QPushButton):
         trials = val.get("validation_trials", [])
 
         sample_id = self.record.get("sample_ref_number", "--")
-        session_started_at = self._format_timestamp(val.get("session_started_at"))
-        raw_ntu = f"{float(raw_wq.get('turbidity', 0)):.2f}"
+        session_text = format_datetime(val.get("session_started_at"))
         raw_ntu = self.data_format(raw_wq.get("turbidity"), "NTU")
 
 
@@ -84,9 +85,13 @@ class HistoryRowButton(QPushButton):
         lbl_id.setAlignment(COLUMN_SPECS[0][2])
         row.addWidget(lbl_id, stretch=COLUMN_SPECS[0][1])
 
-        # Col 1: Date Validated
-        lbl_date = QLabel(session_started_at)
+        # Col 1: Session Created (Philippine time)
+        lbl_date = QLabel(session_text)
         lbl_date.setObjectName("RowDateText")
+
+        if session_text != "Unavailable":
+            lbl_date.setToolTip("Philippine time (UTC+08:00)")
+
         lbl_date.setAlignment(COLUMN_SPECS[1][2])
         row.addWidget(lbl_date, stretch=COLUMN_SPECS[1][1])
 
@@ -152,17 +157,6 @@ class HistoryRowButton(QPushButton):
 
         return f"{formatted} {unit}".strip()
 
-    @staticmethod
-    def _format_timestamp(iso_str: str | None) -> str:
-        if not iso_str:
-            return "Pending"
-        try:
-            dt = datetime.fromisoformat(iso_str)
-            return dt.strftime("%b %d, %Y · %I:%M %p")
-        except ValueError:
-            return iso_str
-
-    
 
 
 class HistoryTable(QFrame):

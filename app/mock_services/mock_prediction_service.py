@@ -1,7 +1,7 @@
 """In-memory prediction workflow for the UI. No model, database or ESP32 calls."""
 
 from copy import deepcopy
-from datetime import datetime, timezone
+
 from itertools import count
 from math import isclose, isfinite
 from uuid import uuid4
@@ -9,6 +9,8 @@ from uuid import uuid4
 from PySide6.QtCore import QObject, QTimer, Signal, Slot
 
 from app.mock_data import dosage_data as examples
+
+from app.utils.datetime_utils import get_current_utc_timestamp # shared utilitiy for the date and time
 from app.mock_data.dosage_data import ALTERNATIVE, ALUM, MAIN, PACL, RAW_SAMPLE_VOLUME_ML
 from app.utils.dosage_utils import calculate_dispense_volume, calculate_stock_concentration
 
@@ -190,7 +192,7 @@ class MockPredictionService(QObject):
             (alum, pacl) if model["recommended_chemical"] == ALUM else (pacl, alum)
         )
         request_id = str(uuid4())
-        analyzed_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        analyzed_at = get_current_utc_timestamp()
 
         # Commit the number only after all input checks and both calculations succeed.
         number = next(self._sample_ids)

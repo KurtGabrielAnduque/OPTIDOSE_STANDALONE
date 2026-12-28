@@ -1,6 +1,4 @@
 """OptiDose Settings page and active configuration header."""
-
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
@@ -17,27 +15,8 @@ from PySide6.QtWidgets import (
 from app.mock_services.mock_settings_service import MockSettingsService
 from app.ui.pages.settings.components.lab_config_modal import LabConfigModal
 from app.ui.pages.settings.components.lab_settings_display import LabSettingsDisplay
+from app.utils.datetime_utils import format_datetime
 
-MANILA_TIME = timezone(timedelta(hours=8), "PHT")
-
-
-def _format_created_at(value: str | None) -> str:
-    """Format a timestamp with an explicit UTC offset in Philippine time."""
-    if not isinstance(value, str):
-        return "Unavailable"
-
-    try:
-        stamp = datetime.fromisoformat(value.strip())
-        if stamp.tzinfo is None:
-            # Avoid guessing the time zone from the PC's local clock.
-            return "Unavailable"
-        local = stamp.astimezone(MANILA_TIME)
-    except (ValueError, OverflowError):
-        return "Unavailable"
-
-    hour = local.hour % 12 or 12
-    period = "AM" if local.hour < 12 else "PM"
-    return f"{local:%b} {local.day}, {local.year} • {hour}:{local.minute:02d} {period}"
 
 
 class _OperatorLabel(QLabel):
@@ -188,9 +167,9 @@ class SettingsPage(QFrame):
             return
 
         self.operator_lbl.set_operator(cfg["name"])
-        created = _format_created_at(cfg.get("created_at"))
+        created = format_datetime(cfg.get("created_at"))
         self.date_lbl.setText(f"Created: {created}")
-        self.date_lbl.setToolTip("Philippine time (UTC+8)" if created != "Unavailable" else "")
+        self.date_lbl.setToolTip("Philippine time (UTC+08:00)" if created != "Unavailable" else "" )
 
         # The display constructor already renders the first configuration.
         if self.display_widget is None:
