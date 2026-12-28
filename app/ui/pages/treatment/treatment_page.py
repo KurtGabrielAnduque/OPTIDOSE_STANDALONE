@@ -1,25 +1,21 @@
 from pathlib import Path
+
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QLayout,
     QPushButton,
+    QScrollArea,
+    QSizePolicy,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
-    QScrollArea,
-    QSizePolicy,
-    QLayout
 )
 
-
-# for now import all the mock data
-from app.mock_data.treatment_data import final_data_for_prediction_page  # to show the result of the prediction
-from app.mock_data.treatment_data import initial_validation_data # mock data for simulation of intialization of treatment process
-from app.mock_data.treatment_data import validation_result_data # mock data for validating the result after the treatment process
-
-
+from app.mock_data.dosage_data import ALUM, RAW_SAMPLE_VOLUME_ML
+from app.mock_data.treatment_data import validation_result_data
 from app.ui.pages.treatment.components.baseline_summary_bar import BaselineSummaryBar
 from app.ui.pages.treatment.components.dosage_adjustment_modal import DosageAdjustmentModal
 from app.ui.pages.treatment.components.treatment_action_bar import TreatmentActionBar
@@ -57,7 +53,6 @@ class TreatmentPage(QFrame):
         self._assess_timer.setSingleShot(True)
         self._assess_timer.timeout.connect(self._on_assessment_complete)
 
-
         # ==============================================================
 
         self._load_style()
@@ -82,7 +77,6 @@ class TreatmentPage(QFrame):
         root.addWidget(self.root_stack)
 
         self.root_stack.setCurrentWidget(self.empty_view)
-
 
     # if the operator havent started the raw quality analysis or prediction
     # we must show that they must perform that task first before proceeding here
@@ -137,7 +131,9 @@ class TreatmentPage(QFrame):
         title = QLabel("Coagulation Treatment & Dosage Validation")
         title.setObjectName("HeaderTitle")
 
-        subtitle = QLabel("Execute automated jar-test coagulation and verify post-treatment turbidity (≤ 5.00 NTU).")
+        subtitle = QLabel(
+            "Execute automated jar-test coagulation and verify post-treatment turbidity (≤ 5.00 NTU)."
+        )
         subtitle.setObjectName("HeaderSubtitle")
 
         title_col.addWidget(eyebrow)
@@ -165,11 +161,9 @@ class TreatmentPage(QFrame):
         top_div.setObjectName("HairlineDivider")
         top_div.setFixedHeight(1)
         layout.addWidget(top_div)
-    
-
 
         main_content_scroll = QScrollArea()
-        main_content_scroll.setObjectName('ScrollableContent')
+        main_content_scroll.setObjectName("ScrollableContent")
 
         # make the scrollable area automatically resize it children objects and remove any styles
         main_content_scroll.setWidgetResizable(True)
@@ -180,7 +174,7 @@ class TreatmentPage(QFrame):
 
         # create a main Widget
         scroll_content = QWidget()
-        scroll_content.setObjectName('TreatmentScrollableContent')
+        scroll_content.setObjectName("TreatmentScrollableContent")
 
         # set the layout
         scroll_layout = QVBoxLayout(scroll_content)
@@ -195,30 +189,23 @@ class TreatmentPage(QFrame):
         self.summary_bar = BaselineSummaryBar()
 
         # flex 1
-        self.summary_bar.setSizePolicy(
-            QSizePolicy.Policy.Expanding,
-            QSizePolicy.Policy.Preferred
-        )
+        self.summary_bar.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
 
-        scroll_layout.addWidget(self.summary_bar) # add the widget to the layout 
-
+        scroll_layout.addWidget(self.summary_bar)  # add the widget to the layout
 
         # =============================================
         # Center Stage WorkSpace Components
         self.stage_view = TreatmentStageView()
 
         # flex
-        self.setSizePolicy(
-            QSizePolicy.Policy.Expanding,
-            QSizePolicy.Policy.Preferred
-        )
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
 
         scroll_layout.addWidget(self.stage_view)
 
-        # add the treatment stage view and summary bar parent widget to the main scroll bar 
+        # add the treatment stage view and summary bar parent widget to the main scroll bar
         main_content_scroll.setWidget(scroll_content)
 
-        # add the scrollable are to the layout 
+        # add the scrollable are to the layout
 
         layout.addWidget(main_content_scroll, stretch=1)
 
@@ -241,25 +228,28 @@ class TreatmentPage(QFrame):
 
     def load_validation_data(self, prediction_data: dict) -> None:
         """Called by MainWindow when transitioning from DosageRecommendationPage."""
-        # stop all timer
+        rec = prediction_data.get("recommendation") or {}
+        if (
+            rec.get("predicted_treatment") != ALUM
+            or rec.get("treatment_supported", True) is not True
+        ):
+            raise ValueError("Only aluminum sulfate can be validated.")
+        conc = rec["concentration_configuration"]
+
         self._coag_timer.stop()
         self._extraction_timer.stop()
         self._assess_timer.stop()
-        
-
         self._validation_data = prediction_data
+        self._retest_pending = False
         self._trial_no = 1
         self._latest_trial = None
-
-        rec = prediction_data.get("recommendation", {})
-        conc = rec.get("concentration_configuration", {})
-
-        self._current_dosage = float(rec.get("predicted_dosage", 0.0))
-        self._current_volume = float(rec.get("volume_to_dispense", 0.0)) # I think I will revisit this computation in other page
-        self._stock_solution_volume_l = float(conc.get("stock_solution_volume_l", 1.0))
-        # Add the additional parameter of raw water sample volume
-        self._raw_sample_volume_ml = 1000.0 # in ml
-        self._alum_mass_g = float(conc.get("alum_mass_g", 2.0))
+        self._current_dosage = float(rec["predicted_dosage"])
+        self._current_volume = float(rec["volume_to_dispense"])
+        self._stock_solution_volume_l = float(conc["stock_solution_volume_l"])
+        self._raw_sample_volume_ml = float(
+            prediction_data.get("raw_sample_volume_ml", RAW_SAMPLE_VOLUME_ML)
+        )
+        self._alum_mass_g = float(conc["alum_mass_g"])
 
         self.sample_pill.setText(prediction_data.get("sample_ref_number"))
         self.trial_pill.setText(f"TRIAL {self._trial_no}")
@@ -271,7 +261,9 @@ class TreatmentPage(QFrame):
 
     def _handle_start_coagulation(self) -> None:
         if not self.action_bar.is_sample_secured():
-            self.action_bar.show_warning("Please secure the 1L raw-water sample in the chamber first.")
+            self.action_bar.show_warning(
+                "Please secure the 1L raw-water sample in the chamber first."
+            )
             return
 
         # Increment only when the next trial is actually starting
@@ -289,10 +281,11 @@ class TreatmentPage(QFrame):
         self.stage_view.set_stage("coagulation_complete")
         self.action_bar.set_stage("coagulation_complete")
 
-
     def _handle_start_assessment(self) -> None:
         if not self.action_bar.is_sample_secured():
-            self.action_bar.show_warning("Please place an empty jar for the transfer of the extracted clarified water.")
+            self.action_bar.show_warning(
+                "Please place an empty jar for the transfer of the extracted clarified water."
+            )
             return
         # commands the esp32 to start the extraction process
         # extraction phase
@@ -309,19 +302,26 @@ class TreatmentPage(QFrame):
         self._assess_timer.start(1500)  # Simulated treated-water sensor reading
 
     def _on_assessment_complete(self) -> None:
-        trials = validation_result_data[0]["validation"]["validation_trials"]# Use Trial 1 mock for first run, Trial 2 mock for retests
-        mock_idx = self._trial_no - 1
+        # The UI mock has two outcomes. Additional retests reuse the last example.
+        trials = validation_result_data[0]["validation"]["validation_trials"]
+        mock_idx = min(self._trial_no, len(trials)) - 1
         template = trials[mock_idx]
+        if self._trial_no > len(trials):
+            self.trial_pill.setText(f"TRIAL {self._trial_no} · REUSED MOCK")
 
         self._latest_trial = {
             **template,
+            "is_mock": True,
+            "mock_source_trial": template["trial_no"],
             "trial_no": self._trial_no,
             "applied_dosage": self._current_dosage,
             "applied_volume": self._current_volume,
         }
 
         # send the result of the system along with signal
-        initial_turb = float(self._validation_data.get("raw_water_quality", {}).get("turbidity", 0.0))
+        initial_turb = float(
+            self._validation_data.get("raw_water_quality", {}).get("turbidity", 0.0)
+        )
         self.stage_view.set_stage("results", self._latest_trial, initial_turb)
         self.action_bar.set_stage("results")
 
@@ -332,16 +332,17 @@ class TreatmentPage(QFrame):
 
         # if the modal is opened send the following parameters for real time computation during adjustment
         modal = DosageAdjustmentModal(
-            predicted_dosage = pred,
-            current_dosage = self._current_dosage,
-            raw_sample_volume_ml = self._raw_sample_volume_ml,
-            stock_solution_volume_l = self._stock_solution_volume_l,
-            alum_mass_g = self._alum_mass_g,
+            predicted_dosage=pred,
+            current_dosage=self._current_dosage,
+            raw_sample_volume_ml=self._raw_sample_volume_ml,
+            stock_solution_volume_l=self._stock_solution_volume_l,
+            alum_mass_g=self._alum_mass_g,
             parent=self,
         )
 
         modal.dosage_adjusted.connect(self._on_dosage_adjusted)
         modal.exec()
+        modal.deleteLater()
 
     def _on_dosage_adjusted(self, new_dosage: float, new_volume: float) -> None:
         self._retest_pending = True
@@ -351,27 +352,30 @@ class TreatmentPage(QFrame):
         # Clear previous trial result
         self._latest_trial = None
 
-        self.trial_pill.setText(f"TRIAL {self._trial_no }")
+        self.trial_pill.setText(f"TRIAL {self._trial_no}")
         self.summary_bar.set_data(self._validation_data, self._current_dosage, self._current_volume)
 
-        # Fresh sample already confirmed in modal -> start coagulation directly
+        # Require confirmation for the new trial.
         self.stage_view.set_stage("idle")
         self.action_bar.set_stage("retest_idle")
-        
+
     # Future UPDATE:
     # Prevent premature finalization display
     # when the operator clicks Accept & Save Validated Results. (WRONG IN ORDER)
-    '''
+    """
     Scenario that could fail the systemscenario:
         1. Operator clicks Accept & Save.
         2. UI displays "Validation Session Finalized & Saved".
         3. Database encounters an error.
         4. Nothing was actually saved.
-    '''
+    """
+
     def _handle_save_results(self) -> None:
         if self._validation_data and self._latest_trial:
             self.action_bar.set_stage("validated")
-            self.validation_session_saved.emit({
-                "sample": self._validation_data,
-                "final_trial": self._latest_trial,
-            })
+            self.validation_session_saved.emit(
+                {
+                    "sample": self._validation_data,
+                    "final_trial": self._latest_trial,
+                }
+            )

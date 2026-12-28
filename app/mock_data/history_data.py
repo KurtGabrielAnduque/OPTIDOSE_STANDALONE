@@ -1,5 +1,5 @@
 # I think its better if validation property that each trial
-# must have a property of treatment_used its either ALUMINA OR PACL based on adjusted
+# must have a property of treatment_used its either ALUMINUM_SULFATE OR PACL based on adjusted
 history_dashboard_data = [
     {
         "id": 1,
@@ -20,7 +20,7 @@ history_dashboard_data = [
         #=========================
         "recommendation": {
             "id": 1,
-            "predicted_treatment":"ALUMINA", # or PACL
+            "predicted_treatment":"ALUMINUM_SULFATE", # or PACL
             "predicted_dosage": 28,
             "volume_to_dispense": 14.0,
             "concentration_configuration": {
@@ -177,7 +177,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 3,
-            "predicted_treatment":"ALUMINA", # or PACL
+            "predicted_treatment":"ALUMINUM_SULFATE", # or PACL
             "predicted_dosage": 42,
             "volume_to_dispense": 21.0,
             "concentration_configuration": {
@@ -276,7 +276,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 4,
-            "predicted_treatment":"ALUMINA", # or PACL
+            "predicted_treatment":"ALUMINUM_SULFATE", # or PACL
             "predicted_dosage": 16,
             "volume_to_dispense": 8.0,
             "concentration_configuration": {
@@ -517,7 +517,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 7,
-            "predicted_treatment":"ALUMINA", # or PACL
+            "predicted_treatment":"ALUMINUM_SULFATE", # or PACL
             "predicted_dosage": 36,
             "volume_to_dispense": 18.0,
             "concentration_configuration": {
@@ -602,7 +602,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 8,
-            "predicted_treatment":"ALUMINA", # or PACL
+            "predicted_treatment":"ALUMINUM_SULFATE", # or PACL
             "predicted_dosage": 12,
             "volume_to_dispense": 6.0,
             "concentration_configuration": {
@@ -772,7 +772,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 10,
-            "predicted_treatment":"ALUMINA", # or PACL
+            "predicted_treatment":"ALUMINUM_SULFATE", # or PACL
             "predicted_dosage": 26,
             "volume_to_dispense": 13.0,
             "concentration_configuration": {
@@ -843,7 +843,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 11,
-            "predicted_treatment":"ALUMINA", # or PACL
+            "predicted_treatment":"ALUMINUM_SULFATE", # or PACL
             "predicted_dosage": 40,
             "volume_to_dispense": 20.0,
             "concentration_configuration": {
@@ -928,7 +928,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 12,
-            "predicted_treatment":"ALUMINA", # or PACL
+            "predicted_treatment":"ALUMINUM_SULFATE", # or PACL
             "predicted_dosage": 18,
             "volume_to_dispense": 9.0,
             "concentration_configuration": {
@@ -999,7 +999,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 13,
-            "predicted_treatment":"ALUMINA", # or PACL
+            "predicted_treatment":"ALUMINUM_SULFATE", # or PACL
             "predicted_dosage": 70,
             "volume_to_dispense": 35.0,
             "concentration_configuration": {
@@ -1311,7 +1311,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 17,
-            "predicted_treatment":"ALUMINA", # or PACL
+            "predicted_treatment":"ALUMINUM_SULFATE", # or PACL
             "predicted_dosage": 64,
             "volume_to_dispense": 32.0,
             "concentration_configuration": {
@@ -1396,7 +1396,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 18,
-            "predicted_treatment":"ALUMINA", # or PACL
+            "predicted_treatment":"ALUMINUM_SULFATE", # or PACL
             "predicted_dosage": 25,
             "volume_to_dispense": 12.5,
             "concentration_configuration": {
@@ -1467,7 +1467,7 @@ history_dashboard_data = [
         },
         "recommendation": {
             "id": 19,
-            "predicted_treatment":"ALUMINA", # or PACL
+            "predicted_treatment":"ALUMINUM_SULFATE", # or PACL
             "predicted_dosage": 90,
             "volume_to_dispense": 45.0,
             "concentration_configuration": {

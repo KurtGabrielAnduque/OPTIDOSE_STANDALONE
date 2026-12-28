@@ -19,7 +19,7 @@ final_data_for_prediction_page = [
         #=========================
         "recommendation": {
             "id": 1,
-            "predicted_treatment":"ALUMINA", # ALUMINA or PACL
+            "predicted_treatment":"ALUMINUM_SULFATE", # ALUMINUM_SULFATE or PACL
             "predicted_dosage": 28,
             "volume_to_dispense": 14,
             "concentration_configuration": {
@@ -54,7 +54,7 @@ initial_validation_data = [
         #=========================
         "recommendation": {
             "id": 1,
-            "predicted_treatment":"ALUMINA", # or PACL
+            "predicted_treatment":"ALUMINUM_SULFATE", # or PACL
             "predicted_dosage": 28,
             "volume_to_dispense": 14,
             "concentration_configuration": {
@@ -122,7 +122,7 @@ validation_result_data = [
         #=========================
         "recommendation": {
             "id": 1,
-            "predicted_treatment":"ALUMINA", # or PACL
+            "predicted_treatment":"ALUMINUM_SULFATE", # or PACL
             "predicted_dosage": 28,
             "volume_to_dispense": 14,
             "concentration_configuration": {

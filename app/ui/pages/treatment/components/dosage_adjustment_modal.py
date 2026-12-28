@@ -1,4 +1,4 @@
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QLocale, Qt, Signal
 from PySide6.QtGui import QDoubleValidator
 from PySide6.QtWidgets import (
     QDialog,
@@ -9,14 +9,13 @@ from PySide6.QtWidgets import (
     QPushButton,
     QVBoxLayout,
 )
-from app.ui.pages.treatment.components.treatment_action_bar import ChamberToggle
 
-# Future update 
-# =====
-    # I think for this modal aside from adjusting the dosage
-    # we should also let the operator adjust what treatment checmical to use
-    # using dropbox CHOOSE ONLY ALUMINA OR PACL
-# -----
+from app.utils.dosage_utils import (
+    calculate_dispense_volume,
+    calculate_stock_concentration,
+    format_amount,
+)
+
 
 class DosageAdjustmentModal(QDialog):
     dosage_adjusted = Signal(float, float)  # (new_dosage_mg_l, new_volume_ml)
@@ -36,20 +35,11 @@ class DosageAdjustmentModal(QDialog):
         self.setFixedWidth(440)
         self.setObjectName("AdjustDosageDialog")
 
-        # prepare the parameters for computation
         self._raw_sample_volume_ml = raw_sample_volume_ml
-        self._stock_solution_volume_l = stock_solution_volume_l
-        self._alum_mass_g = alum_mass_g
-
-        # create a follow up catcher if the receive improper data
-
-        #========
-        
-        # function here in UI DIALOGBOX
-
-        #==============
-
-        # setup the UI
+        try:
+            self._strength = calculate_stock_concentration(stock_solution_volume_l, alum_mass_g)
+        except ValueError:
+            self._strength = None
         self._setup_ui(predicted_dosage, current_dosage)
 
     def _setup_ui(self, predicted_dosage: float, current_dosage: float) -> None:
@@ -57,19 +47,23 @@ class DosageAdjustmentModal(QDialog):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
 
-
         # Body
         body = QVBoxLayout()
         body.setContentsMargins(20, 16, 20, 60)
         body.setSpacing(12)
 
-        desc = QLabel(
-            f"ML Model predicted {predicted_dosage:.2f} mg/L. Enter a new target dosage below; "
-            f"pump dispense volume recalculates automatically from your {self._alum_mass_g:g} g/L stock."
+        stock_text = (
+            f"Aluminum sulfate stock at {format_amount(self._strength)} g/L."
+            if self._strength is not None
+            else "Stock concentration unavailable."
         )
-        desc.setObjectName("ModalDesc")
-        desc.setWordWrap(True)
-        body.addWidget(desc)
+        self.desc = QLabel(
+            f"Predicted dose {predicted_dosage:.2f} mg/L. {stock_text} "
+            "Enter a new dose to preview the required volume."
+        )
+        self.desc.setObjectName("ModalDesc")
+        self.desc.setWordWrap(True)
+        body.addWidget(self.desc)
 
         input_lbl = QLabel("NEW TARGET DOSAGE (mg/L)")
         input_lbl.setObjectName("ModalFieldLabel")
@@ -77,8 +71,12 @@ class DosageAdjustmentModal(QDialog):
 
         self.dosage_input = QLineEdit(f"{current_dosage:.2f}")
         self.dosage_input.setObjectName("ModalDosageInput")
-        self.dosage_input.setValidator(QDoubleValidator(0.01, 5000.0, 2))
-        self.dosage_input.textChanged.connect(self._recalculate_volume)
+        validator = QDoubleValidator(0.01, 5000.0, 2, self.dosage_input)
+        validator.setNotation(QDoubleValidator.Notation.StandardNotation)
+        locale = QLocale.c()
+        locale.setNumberOptions(QLocale.NumberOption.RejectGroupSeparator)
+        validator.setLocale(locale)
+        self.dosage_input.setValidator(validator)
         body.addWidget(self.dosage_input)
 
         # Live Pump Volume Preview
@@ -116,7 +114,7 @@ class DosageAdjustmentModal(QDialog):
         cancel_btn.setFixedHeight(36)
         cancel_btn.clicked.connect(self.reject)
 
-        apply_btn = QPushButton("Apply & Retest")
+        apply_btn = QPushButton("Apply && Retest")
         apply_btn.setObjectName("PrimaryBlackBtn")
         apply_btn.setFixedHeight(36)
         apply_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -126,50 +124,36 @@ class DosageAdjustmentModal(QDialog):
         f_layout.addWidget(apply_btn)
         root.addWidget(footer)
 
+        self.dosage_input.textChanged.connect(self._on_dosage_changed)
+        self._recalculate_volume()
 
     def _compute_volume(self, dosage: float) -> float:
-        # Calculate prepared stock solution concentration (mg/L)
-        stock_concentration_mg_per_l = (self._alum_mass_g * 1000) / self._stock_solution_volume_l
+        if self._strength is None:
+            raise ValueError("Check the aluminum sulfate stock configuration.")
+        return float(calculate_dispense_volume(dosage, self._raw_sample_volume_ml, self._strength))
 
-        # Convert raw-water treatment volume from mL to L
-        raw_sample_volume_l = (self._raw_sample_volume_ml / 1000)
-
-        # Calculate the required alum mass (mg)
-        required_alum_mass_mg = (dosage * raw_sample_volume_l)
-
-        # Calculate stock solution volume (L)
-        dispense_volume_l = (required_alum_mass_mg/ stock_concentration_mg_per_l)
-
-        # Convert L to mL
-        return round(dispense_volume_l * 1000, 2)
+    def _read_dose(self) -> float:
+        if not self.dosage_input.hasAcceptableInput():
+            raise ValueError("Enter 0.01 to 5000 mg/L with up to two decimal places.")
+        return float(self.dosage_input.text())
 
     def _recalculate_volume(self) -> None:
         try:
-            dosage = float(self.dosage_input.text())
-            if dosage > 0:
-                self.vol_preview_lbl.setText(f"{self._compute_volume(dosage):.2f} mL")
-                return
+            volume = self._compute_volume(self._read_dose())
+            self.vol_preview_lbl.setText(f"{format_amount(volume, compact=True)} mL")
         except ValueError:
-            pass
-        self.vol_preview_lbl.setText("-- mL")
-
+            self.vol_preview_lbl.setText("— mL")
 
     def _handle_apply(self) -> None:
         try:
-            dosage = float(self.dosage_input.text())
-        except ValueError:
-            self.error_lbl.setText("Please enter a valid numerical dosage.")
+            dosage = self._read_dose()
+            volume = self._compute_volume(dosage)
+        except ValueError as exc:
+            self.error_lbl.setText(str(exc))
             self.error_lbl.show()
             return
-
-        if dosage <= 0:
-            self.error_lbl.setText("Target dosage must be greater than zero.")
-            self.error_lbl.show()
-            return
-
-        self.dosage_adjusted.emit(dosage, self._compute_volume(dosage))
+        self.dosage_adjusted.emit(dosage, volume)
         self.accept()
-        self.dosage_input.textChanged.connect(self._on_dosage_changed)
 
     def _on_dosage_changed(self) -> None:
         self.error_lbl.hide()

@@ -96,7 +96,9 @@ class BottomActionBar(QFrame):
         self.set_state("idle")
 
     def _on_toggled(self, checked: bool) -> None:
-        self.chamber_box.setObjectName("ChamberConfirmBoxChecked" if checked else "ChamberConfirmBox")
+        self.chamber_box.setObjectName(
+            "ChamberConfirmBoxChecked" if checked else "ChamberConfirmBox"
+        )
         self.chamber_lbl.setObjectName("ChamberLabelChecked" if checked else "ChamberLabelNormal")
         self.chamber_lbl.setText(
             "1L raw-water sample secured in chamber"
@@ -130,5 +132,6 @@ class BottomActionBar(QFrame):
         self.chamber_box.setVisible(is_idle)
         self.start_btn.setVisible(is_idle)
         self.analyzing_btn.setVisible(is_analyzing)
-        self.reset_btn.setVisible(is_complete)
+        self.reset_btn.setText("Cancel Analysis" if is_analyzing else "Perform New Analysis")
+        self.reset_btn.setVisible(is_complete or is_analyzing)
         self.validate_btn.setVisible(is_complete)

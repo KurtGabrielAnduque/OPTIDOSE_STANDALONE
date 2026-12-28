@@ -1,16 +1,11 @@
 from copy import deepcopy
 from pathlib import Path
 
-from PySide6.QtCore import QTimer, Signal
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout
 
-from app.mock_data.dosage_data import (
-    ALTERNATIVE,
-    ALUM,
-    MAIN,
-    build_mock_prediction,
-    build_validation_payload,
-)
+from app.mock_data.dosage_data import ALTERNATIVE, ALUM, MAIN
+from app.mock_services.mock_prediction_service import MockPredictionService
 from app.mock_data.settings_payload import settings_payload
 from app.ui.pages.dosage_recommendation.components.advance_model_modal import (
     AdvanceModelModal,
@@ -25,21 +20,35 @@ from app.ui.pages.dosage_recommendation.components.parameter_table import Parame
 
 
 class DosageRecommendationPage(QFrame):
+    analysis_requested = Signal()
+    advanced_prediction_requested = Signal(dict)
+    validation_requested = Signal(dict, str)
+    cancellation_requested = Signal()
     validate_dosage_requested = Signal(dict)
 
-    def __init__(self, *, get_settings=None):
+    def __init__(self, *, prediction_service=None, get_settings=None):
         super().__init__()
         self.setObjectName("DosagePageFrame")
-        self._get_settings = get_settings or (lambda: settings_payload)
-        self._pending_settings: dict | None = None
+        # MainWindow supplies one shared service. A standalone card preview can use its own.
+        self.prediction_service = prediction_service or MockPredictionService(
+            get_settings or (lambda: settings_payload), parent=self
+        )
         self._visible_role = MAIN
         self._current_data: dict | None = None
-        self._analysis_timer = QTimer(self)
-        self._analysis_timer.setSingleShot(True)
-        self._analysis_timer.timeout.connect(self._on_analysis_complete)
-
         self._load_style()
         self._setup_ui()
+
+        service = self.prediction_service
+        self.analysis_requested.connect(service.start_water_analysis)
+        self.advanced_prediction_requested.connect(service.run_advanced_prediction)
+        self.validation_requested.connect(service.prepare_validation)
+        self.cancellation_requested.connect(service.cancel_prediction)
+        service.prediction_started.connect(self._on_prediction_started)
+        service.prediction_completed.connect(self.show_prediction)
+        service.prediction_failed.connect(self._on_prediction_failed)
+        service.prediction_cancelled.connect(self._show_idle)
+        service.validation_prepared.connect(self.validate_dosage_requested.emit)
+        service.validation_failed.connect(self.show_notice)
 
     def _load_style(self) -> None:
         qss_path = Path(__file__).parent / "styles" / "dosage_recommendation_style.qss"
@@ -86,7 +95,7 @@ class DosageRecommendationPage(QFrame):
 
         self.action_bar = BottomActionBar()
         self.action_bar.chamber_lbl.setWordWrap(True)
-        self.action_bar.analyzing_btn.setText("Simulating water analysis and prediction…")
+        self.action_bar.analyzing_btn.setText("Analyzing sample…")
         root.addWidget(self.action_bar)
 
         # Connect Signals
@@ -134,48 +143,27 @@ class DosageRecommendationPage(QFrame):
         self.note.style().unpolish(self.note)
         self.note.style().polish(self.note)
 
-    def _active_settings(self) -> dict | None:
-        settings = self._get_settings()
-        if not settings or settings.get("is_active") is not True:
-            self.show_notice("Create an active configuration in Settings first.")
-            return None
-        self.show_notice()
-        return deepcopy(settings)
-
     def _handle_start_analysis(self) -> None:
-        if self._pending_settings is not None:
-            return
-        settings = self._active_settings()
-        if not settings:
+        if self.prediction_service.is_busy:
             return
         if not self.action_bar.is_sample_secured():
             self.action_bar.show_sample_warning()
             return
+        self.analysis_requested.emit()
 
-        self._pending_settings = settings
+    def _on_prediction_started(self) -> None:
         self._current_data = None
+        self.show_notice()
         self.parameter_table.set_state("analyzing")
         self.prediction_panel.set_prediction(None)
         self.prediction_panel.advance_model.setEnabled(False)
         self.action_bar.set_state("analyzing")
-        self._analysis_timer.start(2000)
 
-    def _on_analysis_complete(self) -> None:
-        if self._pending_settings is not None:
-            self._run_mock(self._pending_settings)
-
-    def _run_mock(self, settings: dict, manual_params: dict | None = None) -> None:
-        try:
-            result = build_mock_prediction(settings, manual_params)
-        except (KeyError, TypeError, ValueError, OverflowError):
-            self._reset()
-            self.show_notice("Check the active stock settings and water readings, then try again.")
-            return
-        self.show_prediction(result)
+    def _on_prediction_failed(self, message: str) -> None:
+        self._show_idle()
+        self.show_notice(message)
 
     def show_prediction(self, data: dict) -> None:
-        self._analysis_timer.stop()
-        self._pending_settings = None
         self._current_data = deepcopy(data)
         self._visible_role = MAIN
         self.show_notice()
@@ -204,24 +192,16 @@ class DosageRecommendationPage(QFrame):
             button.setText("Validate Predicted Dosage")
 
     def _handle_validate(self) -> None:
-        if not self._current_data:
-            return
-        try:
-            payload = build_validation_payload(self._current_data, self._visible_role)
-        except ValueError as exc:
-            self.show_notice(str(exc))
-            return
-        settings = self._active_settings()
-        if not settings:
-            return
-        if payload["settings_id"] != settings["id"]:
-            self.show_notice("Settings changed. Run a new prediction before validation.")
-            return
-        self.validate_dosage_requested.emit(payload)
+        if self._current_data and not self.prediction_service.is_busy:
+            self.validation_requested.emit(self._current_data, self._visible_role)
 
     def _reset(self) -> None:
-        self._analysis_timer.stop()
-        self._pending_settings = None
+        if self.prediction_service.is_busy:
+            self.cancellation_requested.emit()
+        else:
+            self._show_idle()
+
+    def _show_idle(self) -> None:
         self._current_data = None
         self._visible_role = MAIN
         self.show_notice()
@@ -231,7 +211,10 @@ class DosageRecommendationPage(QFrame):
         self.action_bar.set_state("idle")
 
     def _open_advance_model_modal(self) -> None:
-        if self._pending_settings is not None or not self._active_settings():
+        if self.prediction_service.is_busy:
+            return
+        if not self.prediction_service.has_active_settings():
+            self.show_notice("Create an active configuration in Settings first.")
             return
         current_raw = (self._current_data or {}).get("raw_water_quality", {})
         modal = AdvanceModelModal(current_params=current_raw, parent=self)
@@ -240,8 +223,5 @@ class DosageRecommendationPage(QFrame):
         modal.deleteLater()
 
     def _handle_advance_model_submit(self, manual_params: dict) -> None:
-        if self._pending_settings is not None:
-            return
-        settings = self._active_settings()
-        if settings:
-            self._run_mock(settings, manual_params)
+        if not self.prediction_service.is_busy:
+            self.advanced_prediction_requested.emit(manual_params)

@@ -2,6 +2,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QBoxLayout, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
 from app.mock_data.dosage_data import ALUM, MAIN, PACL
+from app.utils.dosage_utils import format_amount
 
 PACL_WARNING = (
     "PACl treatment is currently unsupported by the dispensing system. "
@@ -11,9 +12,7 @@ CHEMICAL_NAMES = {ALUM: "Aluminum sulfate", PACL: "PACl"}
 
 
 def _display_number(value: float) -> str:
-    if 0.01 <= value < 100000:
-        return f"{value:.2f}"
-    return f"{value:.3g}"
+    return format_amount(value, compact=True)
 
 
 class ModelPredictionResult(QFrame):
@@ -129,7 +128,7 @@ class ModelPredictionResult(QFrame):
             self.sample_concentration_caption.setText("Awaiting stock settings")
             return
 
-        self.role_badge.setText("Predicted" if main else "Alternative")
+        self.role_badge.setText("Recommended" if main else "Alternative")
         self.role_badge.setProperty("alternative", not main)
         self.role_badge.style().unpolish(self.role_badge)
         self.role_badge.style().polish(self.role_badge)

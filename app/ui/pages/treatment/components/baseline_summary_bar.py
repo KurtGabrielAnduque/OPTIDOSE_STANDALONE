@@ -1,4 +1,6 @@
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QVBoxLayout, QSizePolicy
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout
+
+from app.utils.dosage_utils import format_amount
 
 
 class BaselineSummaryBar(QFrame):
@@ -37,7 +39,7 @@ class BaselineSummaryBar(QFrame):
 
         for label, key, unit in baseline_specs:
             cell_frame = QFrame()
-            cell_frame.setObjectName('RawWaterParameterResult')
+            cell_frame.setObjectName("RawWaterParameterResult")
             cell = QVBoxLayout(cell_frame)
             cell.setSpacing(1)
             lbl = QLabel(label)
@@ -51,14 +53,14 @@ class BaselineSummaryBar(QFrame):
 
         raw_layout.addLayout(metrics_row)
 
-        # Right Box: Alumina Dosing Target (Predicted, Current Target, Pump Volume)
+        # Right Box: Aluminum sulfate dosing target (Predicted, Current Target, Pump Volume)
         dose_box = QFrame()
         dose_box.setObjectName("SummaryDoseBox")
         dose_layout = QVBoxLayout(dose_box)
         dose_layout.setContentsMargins(14, 8, 14, 8)
         dose_layout.setSpacing(6)
 
-        self.dose_title = QLabel("ALUMINA DOSING TARGET") # Default ALUMINA
+        self.dose_title = QLabel("ALUMINUM SULFATE DOSING TARGET")
         self.dose_title.setObjectName("SummaryDoseCaption")
         dose_layout.addWidget(self.dose_title)
 
@@ -76,7 +78,7 @@ class BaselineSummaryBar(QFrame):
 
     def _add_dose_col(self, parent_row: QHBoxLayout, title: str) -> QLabel:
         col_frame = QFrame()
-        col_frame.setObjectName('DoseCondition')
+        col_frame.setObjectName("DoseCondition")
         col_frame.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         col = QVBoxLayout(col_frame)
         col.setSpacing(1)
@@ -91,10 +93,9 @@ class BaselineSummaryBar(QFrame):
 
     def set_data(self, validation_data: dict, current_dosage: float, current_volume: float) -> None:
         recommendation = validation_data.get("recommendation", {})
-        predicted_treatment = recommendation.get("predicted_treatment", "")
+        predicted_treatment = recommendation.get("predicted_treatment", "").replace("_", " ")
         predicted_dose = recommendation.get("predicted_dosage", 0.0)
 
-        
         wq = validation_data.get("raw_water_quality", {})
         units = {
             "turbidity": " NTU",
@@ -110,4 +111,4 @@ class BaselineSummaryBar(QFrame):
         self.dose_title.setText(f"{predicted_treatment} DOSING TARGET")
         self.pred_val.setText(f"{float(predicted_dose):.2f} mg/L")
         self.curr_val.setText(f"{float(current_dosage):.2f} mg/L")
-        self.vol_val.setText(f"{float(current_volume):.2f} mL")
+        self.vol_val.setText(f"{format_amount(current_volume, compact=True)} mL")

@@ -1,4 +1,5 @@
 from datetime import datetime
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -17,6 +18,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.ui.pages.settings.components.kpi_metric_box import KpiMetricBox
+from app.utils.dosage_utils import calculate_stock_concentration, format_amount
 
 
 def _safe_float(value) -> float | None:
@@ -84,7 +86,7 @@ class HistoryDetailModal(QDialog):
 
         sub_lbl2 = QLabel(
             f"<span style='font-weight: 700; color: #09090B;'>Operator Name:</span> "
-            f"{proc.get('name', "")}"
+            f"{proc.get('name', '')}"
         )
         sub_lbl2.setObjectName("ModalDesc")
 
@@ -123,10 +125,9 @@ class HistoryDetailModal(QDialog):
         body.setContentsMargins(20, 14, 20, 14)
         body.setSpacing(14)
 
-
-        # ========================== Predicted & Validated Dosage Monolith Strip ========================== 
+        # ========================== Predicted & Validated Dosage Monolith Strip ==========================
         pred_dose = _safe_float(rec.get("predicted_dosage"))
-        predicted_treatment = str(rec.get("predicted_treatment") or "—").upper()
+        predicted_treatment = str(rec.get("predicted_treatment") or "—").upper().replace("_", " ")
         final_dose = _safe_float(val.get("final_validated_dosage"))
         raw_turb = _safe_float(raw_wq.get("turbidity"))
         final_turb = _safe_float(final_rwq.get("turbidity"))
@@ -143,15 +144,38 @@ class HistoryDetailModal(QDialog):
         kpi_layout.setContentsMargins(14, 12, 14, 12)
         kpi_layout.setSpacing(10)
 
-        self._add_kpi(kpi_layout, "PREDICTED CHEMICAL", predicted_treatment)
-        self._add_kpi(kpi_layout, "PREDICTED DOSE", f"{pred_dose:.2f} mg/L" if pred_dose is not None else "—")
-        self._add_kpi(kpi_layout, "VALIDATED DOSE", f"{final_dose:.2f} mg/L" if final_dose is not None else "—")
-        self._add_kpi(kpi_layout, "REDUCTION", f"{reduction:.1f}%" if reduction is not None else "—")
-        self._add_kpi(kpi_layout, "TRIALS", f"{len(trials)} Trial(s)")
+        self._add_kpi(
+            kpi_layout, 
+            "PREDICTED CHEMICAL", 
+            predicted_treatment
+        )
+        
+        self._add_kpi(
+            kpi_layout, 
+            "PREDICTED DOSE", 
+            f"{pred_dose:.2f} mg/L" if pred_dose is not None else "—"
+        )
+
+        self._add_kpi(
+            kpi_layout,
+            "VALIDATED DOSE",
+            f"{final_dose:.2f} mg/L" if final_dose is not None else "—",
+        )
+
+        self._add_kpi(
+            kpi_layout, 
+            "REDUCTION", 
+            f"{reduction:.1f}%" if reduction is not None else "—"
+        )
+
+        self._add_kpi(
+            kpi_layout, 
+            "TRIALS", 
+            f"{len(trials)} Trial(s)"
+        )
+        
         body.addWidget(kpi_strip)
         # =================================================================================================
-
-        
 
         # ======================= Raw vs. Post-Treatment Water Quality Grid =====================
         result_comparison_container = QFrame()
@@ -240,7 +264,7 @@ class HistoryDetailModal(QDialog):
                 t_turb = _safe_float(t_rwq.get("turbidity"))
                 t_dose = _safe_float(t.get("applied_dosage"))
                 t_vol = _safe_float(t.get("applied_volume"))
-                t_chem = t.get("applied_chemical") or predicted_treatment
+                t_chem = str(t.get("applied_chemical") or predicted_treatment).replace("_", " ")
 
                 dose_str = f"{t_dose:.2f} mg/L" if t_dose is not None else "—"
                 vol_str = f"{t_vol:.2f} mL" if t_vol is not None else "—"
@@ -323,8 +347,19 @@ class HistoryDetailModal(QDialog):
         row = QHBoxLayout()
         row.setSpacing(12)
 
-        row.addWidget(KpiMetricBox("Stirring Speed", _display_val(analysis.get("stirring_speed")), "RPM", large=True))
-        row.addWidget(KpiMetricBox("Stirring Duration", _display_val(analysis.get("stirring_duration")), "sec", large=True))
+        row.addWidget(
+            KpiMetricBox(
+                "Stirring Speed", _display_val(analysis.get("stirring_speed")), "RPM", large=True
+            )
+        )
+        row.addWidget(
+            KpiMetricBox(
+                "Stirring Duration",
+                _display_val(analysis.get("stirring_duration")),
+                "sec",
+                large=True,
+            )
+        )
         layout.addLayout(row)
         return card
 
@@ -338,9 +373,22 @@ class HistoryDetailModal(QDialog):
 
         flash_row = QHBoxLayout()
         flash_row.setSpacing(12)
-        flash_row.addWidget(KpiMetricBox("Speed", _display_val(coag.get("flash_mixing_speed")), "RPM", large=False))
-        flash_row.addWidget(KpiMetricBox("Duration", _display_val(coag.get("flash_mixing_duration")), "sec", large=False))
-        flash_row.addWidget(KpiMetricBox("Dispense Timing", _display_val(coag.get("coagulant_dispense_timing")), "sec", large=False))
+        flash_row.addWidget(
+            KpiMetricBox("Speed", _display_val(coag.get("flash_mixing_speed")), "RPM", large=False)
+        )
+        flash_row.addWidget(
+            KpiMetricBox(
+                "Duration", _display_val(coag.get("flash_mixing_duration")), "sec", large=False
+            )
+        )
+        flash_row.addWidget(
+            KpiMetricBox(
+                "Dispense Timing",
+                _display_val(coag.get("coagulant_dispense_timing")),
+                "sec",
+                large=False,
+            )
+        )
         layout.addLayout(flash_row)
 
         # Slow Mixing Sequence Table (sorted by sequence_no)
@@ -395,7 +443,11 @@ class HistoryDetailModal(QDialog):
         layout.addWidget(settling_lbl)
 
         settling_row = QHBoxLayout()
-        settling_row.addWidget(KpiMetricBox("Duration", _display_val(coag.get("settling_duration")), "sec", large=False))
+        settling_row.addWidget(
+            KpiMetricBox(
+                "Duration", _display_val(coag.get("settling_duration")), "sec", large=False
+            )
+        )
         settling_row.addStretch()
         layout.addLayout(settling_row)
 
@@ -409,13 +461,36 @@ class HistoryDetailModal(QDialog):
         if "stock_solution_volume_l" in conc or "alum_mass_g" in conc:
             vol_l = _safe_float(conc.get("stock_solution_volume_l"))
             mass_g = _safe_float(conc.get("alum_mass_g"))
-            row.addWidget(KpiMetricBox("Stock Solution Vol.", _display_val(conc.get("stock_solution_volume_l")), "L", large=True))
-            row.addWidget(KpiMetricBox("Alum Mass", _display_val(conc.get("alum_mass_g")), "g", large=True))
-            if vol_l is not None and vol_l > 0 and mass_g is not None:
-                row.addWidget(KpiMetricBox("Stock Concentration", f"{mass_g / vol_l:.2f}", "g/L", large=True))
+            row.addWidget(
+                KpiMetricBox(
+                    "Stock Solution Vol.",
+                    _display_val(conc.get("stock_solution_volume_l")),
+                    "L",
+                    large=True,
+                )
+            )
+            row.addWidget(
+                KpiMetricBox("Alum Mass", _display_val(conc.get("alum_mass_g")), "g", large=True)
+            )
+            try:
+                strength = format_amount(calculate_stock_concentration(vol_l, mass_g), compact=True)
+            except ValueError:
+                strength = "—"
+            row.addWidget(KpiMetricBox("Stock Concentration", strength, "g/L", large=True))
         else:
-            row.addWidget(KpiMetricBox("Sample Volume", _display_val(conc.get("sample_volume")), "L", large=True))
-            row.addWidget(KpiMetricBox("Stock Concentration", _display_val(conc.get("stock_concentration")), "g/L", large=True))
+            row.addWidget(
+                KpiMetricBox(
+                    "Sample Volume", _display_val(conc.get("sample_volume")), "L", large=True
+                )
+            )
+            row.addWidget(
+                KpiMetricBox(
+                    "Stock Concentration",
+                    _display_val(conc.get("stock_concentration")),
+                    "g/L",
+                    large=True,
+                )
+            )
 
         layout.addLayout(row)
         return card

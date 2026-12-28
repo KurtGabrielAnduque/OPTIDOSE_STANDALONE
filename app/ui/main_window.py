@@ -2,7 +2,7 @@ from copy import deepcopy
 
 from PySide6.QtWidgets import QHBoxLayout, QMainWindow, QStackedWidget, QWidget
 
-from app.mock_data.dosage_data import build_validation_payload
+from app.mock_services.mock_prediction_service import MockPredictionService
 from app.mock_data.settings_payload import settings_payload
 from app.ui.components.navigation_bar import NavigationBar
 from app.ui.pages import (
@@ -35,8 +35,11 @@ class MainWindow(QMainWindow):
         self.treatment = TreatmentPage()
         self.history = HistoryPage()
         self.settings = SettingsPage(active_settings=settings_payload)
+        self.prediction_service = MockPredictionService(
+            self.settings.settings_service.get_active_configuration, parent=self
+        )
         self.dosage_recommendation = DosageRecommendationPage(
-            get_settings=self.settings.settings_service.get_active_configuration
+            prediction_service=self.prediction_service
         )
 
         # (Label, Icon filename in app/resources/images/, Page instance)
@@ -93,15 +96,13 @@ class MainWindow(QMainWindow):
         # Recheck the explicit selection even if this slot is called directly.
         role = prediction_data.get("selected_for_validation")
         try:
-            payload = build_validation_payload(prediction_data, role)
+            target = self.prediction_service.validation_target(prediction_data, role)
         except ValueError as exc:
             self.dosage_recommendation.show_notice(str(exc))
             return
 
-        # Only the existing Treatment page still expects a "recommendation".
-        # Give it a separate display copy of the chosen aluminum sulfate dose.
-        # Both original predictions and the selection remain in the same record.
-        payload["recommendation"] = deepcopy(payload[role])
-        payload["recommendation"]["predicted_treatment"] = "ALUMINUM SULFATE"
+        # The Treatment summary still reads its own copy of the selected recommendation.
+        payload = deepcopy(prediction_data)
+        payload["recommendation"] = target
         self.treatment.load_validation_data(payload)
         self._navigate_to(self.treatment)

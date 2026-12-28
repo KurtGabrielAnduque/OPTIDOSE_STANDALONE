@@ -1,5 +1,4 @@
 import math
-from decimal import ROUND_HALF_UP, Decimal
 
 from PySide6.QtCore import QLocale, Qt, Signal
 from PySide6.QtGui import QDoubleValidator, QIntValidator
@@ -16,14 +15,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.ui.pages.settings.utilities.settings_utils import (
-    calculate_stock_concentration,
-    format_stock_concentration,
-    calculate_available_dispensing_time,
-    calculate_total_slow_mixing_duration,
-    calculate_total_treatment_duration,
-    format_duration,
-)
+from app.ui.pages.settings.utilities.settings_utils import calculate_available_dispensing_time
+from app.utils.dosage_utils import calculate_stock_concentration, format_stock_concentration
+
 
 class _FieldError(ValueError):
     """Identify which input needs correction when the operator presses Save."""
@@ -50,6 +44,7 @@ class _StockDecimalValidator(QDoubleValidator):
 
 class SequenceInputRow(QFrame):
     """Represents one dynamic row in the Slow Mixing Sequence list."""
+
     remove_requested = Signal(object)
 
     def __init__(self, seq_no: int, parent=None):
@@ -91,7 +86,6 @@ class SequenceInputRow(QFrame):
 
 class LabConfigModal(QDialog):
     configuration_submitted = Signal(dict)
-    
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -123,7 +117,7 @@ class LabConfigModal(QDialog):
 
         # profile container
         self.profile_frame = QFrame()
-        self.profile_frame.setObjectName('ProfileInputContainer')
+        self.profile_frame.setObjectName("ProfileInputContainer")
         profile_container = QVBoxLayout(self.profile_frame)
 
         # 0. Profile / Operator Name
@@ -151,7 +145,7 @@ class LabConfigModal(QDialog):
 
         # 2. Coagulation Process
         self.coagulation_frame = QFrame()
-        self.coagulation_frame.setObjectName('CoagulationInputContainer')
+        self.coagulation_frame.setObjectName("CoagulationInputContainer")
         coagulation_container = QVBoxLayout(self.coagulation_frame)
 
         coagulation_container.addWidget(self._section_heading("Coagulation Process"))
@@ -225,7 +219,7 @@ class LabConfigModal(QDialog):
         coagulation_container.addWidget(slow_box)
 
         # Settling Phase
-    
+
         settling_box = QFrame()
         settling_box.setObjectName("ModalSubBox")
 
@@ -286,7 +280,6 @@ class LabConfigModal(QDialog):
         footer.setObjectName("ModalFooter")
         footer_layout = QHBoxLayout(footer)
         footer_layout.setContentsMargins(20, 12, 20, 12)
-        
 
         self.cancel_btn = QPushButton("Cancel")
         self.cancel_btn.setObjectName("ModalCancelBtn")
@@ -315,14 +308,19 @@ class LabConfigModal(QDialog):
         value = QLabel("—")
         value.setAccessibleName(title)
         value.setObjectName(object_name)
-        value.setProperty("invalid", False)  # optional: avoids None != False on first update
         row.addWidget(caption)
         row.addStretch()
         row.addWidget(value)
         layout.addLayout(row)
         return value
 
-    def _labeled_input(self, parent_layout: QVBoxLayout, label_text: str, placeholder: str = "", is_text: bool = False) -> QLineEdit:
+    def _labeled_input(
+        self,
+        parent_layout: QVBoxLayout,
+        label_text: str,
+        placeholder: str = "",
+        is_text: bool = False,
+    ) -> QLineEdit:
         wrapper = QVBoxLayout()
         wrapper.setSpacing(4)
         lbl = QLabel(label_text)
@@ -331,12 +329,12 @@ class LabConfigModal(QDialog):
         inp.setPlaceholderText(placeholder)
         if not is_text:
             inp.setValidator(QIntValidator(1, 100000))
-        wrapper.addWidget(lbl)  
+        wrapper.addWidget(lbl)
         wrapper.addWidget(inp)
         parent_layout.addLayout(wrapper)
         return inp
 
-    def _grid_input( # parameters
+    def _grid_input(
         self,
         grid: QGridLayout,
         row: int,
@@ -347,7 +345,6 @@ class LabConfigModal(QDialog):
         minimum: int | float = 1,
         maximum: int | float = 100_000,
     ) -> QLineEdit:
-        # main body of the function
         container = QWidget()
         v_layout = QVBoxLayout(container)
         v_layout.setContentsMargins(0, 0, 0, 0)
@@ -360,7 +357,9 @@ class LabConfigModal(QDialog):
             validator = _StockDecimalValidator(float(minimum), float(maximum), 2, inp)
             validator.setNotation(QDoubleValidator.Notation.StandardNotation)
             locale = QLocale.c()
-            locale.setNumberOptions(locale.numberOptions() | QLocale.NumberOption.RejectGroupSeparator)
+            locale.setNumberOptions(
+                locale.numberOptions() | QLocale.NumberOption.RejectGroupSeparator
+            )
             validator.setLocale(locale)
             inp.setValidator(validator)
         else:
@@ -457,16 +456,15 @@ class LabConfigModal(QDialog):
             )
         return value
 
-    def _read_flash_timing(self) -> tuple[int, int]:
-        """Read the duration and start offset in whole seconds for both preview and Save."""
+    def _read_flash_timing(self) -> tuple[int, int, int]:
+        """Return the duration, start offset and available seconds for preview and Save."""
         duration = self._parse_int(self.flash_dur_input, "Flash mixing duration")
         start = self._parse_int(self.dispense_timing_input, "Dispense start time")
-        if start >= duration:
-            raise _FieldError(
-                self.dispense_timing_input,
-                f"Start dispensing before flash mixing ends at {duration:,} sec.",
-            )
-        return duration, start
+        try:
+            available = calculate_available_dispensing_time(duration, start)
+        except ValueError as exc:
+            raise _FieldError(self.dispense_timing_input, str(exc)) from exc
+        return duration, start, available
 
     def _update_dispensing_time(self) -> None:
         # Either timing field can correct an invalid relationship between the two.
@@ -481,9 +479,7 @@ class LabConfigModal(QDialog):
             label.setText("—")
         else:
             try:
-                duration, start = self._read_flash_timing()
-                available_time = calculate_available_dispensing_time(duration, start)
-
+                _, _, available = self._read_flash_timing()
             except _FieldError as exc:
                 warning = str(exc)
                 if exc.field is duration_field:
@@ -491,9 +487,9 @@ class LabConfigModal(QDialog):
                 elif not start_field.hasAcceptableInput():
                     label.setText("Check start time")
                 else:
-                    label.setText("Impossible to perform dispensing before mixing ends")
+                    label.setText("Start before mixing ends")
             else:
-                label.setText(format_duration(available_time, include_breakdown=False))
+                label.setText(f"{available:,} sec")
 
         self._set_preview_warning(label, warning)
 
@@ -541,12 +537,14 @@ class LabConfigModal(QDialog):
                 volume_l, mass_g = self._read_stock_inputs()
             except _FieldError as exc:
                 warning = str(exc)
-                label.setText("Check stock volume" if exc.field is volume_field else "Check alum mass")
+                label.setText(
+                    "Check stock volume" if exc.field is volume_field else "Check alum mass"
+                )
             else:
-                label.setText(format_stock_concentration(calculate_stock_concentration(volume_l,mass_g)))
+                strength = calculate_stock_concentration(volume_l, mass_g)
+                label.setText(format_stock_concentration(strength))
         self._set_preview_warning(label, warning)
 
-# ================================================================ New method for saving with mock service layer
     def _set_saving_state(self, saving: bool) -> None:
         self._is_saving = saving
         self.scroll.setEnabled(not saving)
@@ -575,36 +573,35 @@ class LabConfigModal(QDialog):
             self._set_saving_state(False)
             self._show_error(message)
 
-
     def _handle_submit(self) -> None:
         if self._is_saving:
             return
         self._clear_error()
 
-        # Prepare the data for General Information
+        # 1. General Information
         name = self.name_input.text().strip()
         if not name:
             self._show_error("Operator name is required.", self.name_input)
             return
 
         try:
-            # Prepare the data Analysis Configuration
+            # 2. Analysis Configuration
             stirring_speed = self._parse_int(self.stirring_speed_input, "Stirring Speed")
             stirring_duration = self._parse_int(self.stirring_dur_input, "Stirring Duration")
 
-            # Prepare the data  Coagulation Process — Flash Mixing
+            # 3. Coagulation Process — Flash Mixing
             flash_speed = self._parse_int(self.flash_speed_input, "Flash Mixing Speed")
-            flash_duration, dispense_timing = self._read_flash_timing()
+            flash_duration, dispense_timing, _ = self._read_flash_timing()
 
-            # Prepare the data Coagulation Process — Slow Mixing Sequences
+            # 4. Coagulation Process — Slow Mixing Sequences
             sequences_payload = self._read_sequences()
             if sequences_payload is None:
                 return
 
-            # Prepare the data Coagulation Process — Settling Phase
+            # 5. Coagulation Process — Settling Phase
             settling_duration = self._parse_int(self.settling_dur_input, "Settling Duration")
 
-            # Prepare the data Stock Solution Configuration
+            # 6. Stock Solution Configuration
             stock_solution_volume_l, alum_mass_g = self._read_stock_inputs()
 
         except _FieldError as exc:

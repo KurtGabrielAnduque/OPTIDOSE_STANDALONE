@@ -5,41 +5,16 @@ Keep the original payload unchanged. Format results only when displaying them.
 """
 
 from collections.abc import Mapping, Sequence
-from decimal import ROUND_HALF_UP, Decimal
+
+# Preserve existing Settings imports while all three pages share the same math.
+from app.utils.dosage_utils import calculate_stock_concentration as calculate_stock_concentration
+from app.utils.dosage_utils import format_stock_concentration as format_stock_concentration
 
 
-# this one is for modal validation
-def _positive_decimal(value: float | Decimal, name: str) -> Decimal:
-    if type(value) not in (int, float, Decimal):
-        raise ValueError(f"{name} must be a number.")
-    number = Decimal(str(value))
-    if not number.is_finite() or number <= 0:
-        raise ValueError(f"{name} must be finite and greater than zero.")
-    return number
-
-# this one is for modal validation
 def _check_seconds(value: int, name: str, *, allow_zero: bool = False) -> None:
     minimum = 0 if allow_zero else 1
     if type(value) is not int or value < minimum:
         raise ValueError(f"{name} must be a whole number of seconds, at least {minimum}.")
-
-
-def calculate_stock_concentration(stock_solution_volume_l: float, alum_mass_g: float) -> Decimal:
-    """Return grams per liter using the final stock volume, separate from the raw sample."""
-    volume_l = _positive_decimal(stock_solution_volume_l, "Final stock solution volume")
-    mass_g = _positive_decimal(alum_mass_g, "Aluminum sulfate mass")
-    return mass_g / volume_l
-
-
-def format_stock_concentration(concentration: Decimal) -> str:
-    """Match the modal's rounding and show equivalent g/L and mg/mL values."""
-    strength = _positive_decimal(concentration, "Stock concentration")
-    step = Decimal("0.01")
-    if strength < step:
-        # Keep two significant digits for dilute solutions so they never display as zero.
-        step = Decimal(1).scaleb(strength.adjusted() - 1)
-    shown = strength.quantize(step, rounding=ROUND_HALF_UP)
-    return f"{shown:f} g/L ({shown:f} mg/mL)"
 
 
 def calculate_available_dispensing_time(

@@ -12,7 +12,6 @@ from PySide6.QtWidgets import QApplication
 from app.main import load_stylesheet
 from app.mock_data.dosage_data import (
     advanced_dosage_recommendation_payload,
-    build_mock_prediction,
     dosage_recommendation_payload,
 )
 from app.mock_data.settings_payload import create_settings_payload, settings_payload
@@ -67,20 +66,32 @@ class PredictionCardTests(QtCase):
 
     def test_chamber_confirmation_required_for_standard_only(self):
         self.bar.start_btn.click()
-        self.assertFalse(self.page._analysis_timer.isActive())
+        self.assertFalse(self.page.prediction_service.is_busy)
         self.assertIsNone(self.page._current_data)
         self.assertEqual(self.bar.chamber_box.objectName(), "ChamberConfirmBoxWarning")
         self.page._handle_advance_model_submit(self.manual)
         self.assertEqual(self.page._current_data["input_source"], "manual")
-        self.assertFalse(self.page._analysis_timer.isActive())
+        self.assertFalse(self.page.prediction_service.is_busy)
+
+    def test_cancel_button_stops_timer_and_preserves_first_id(self):
+        self.bar.chamber_switch.setChecked(True)
+        self.bar.start_btn.click()
+        self.assertTrue(self.bar.reset_btn.isVisible())
+        self.assertEqual(self.bar.reset_btn.text(), "Cancel Analysis")
+        self.bar.reset_btn.click()
+        self.assertFalse(self.page.prediction_service.is_busy)
+        self.assertTrue(self.bar.start_btn.isVisible())
+        self.assertFalse(self.bar.chamber_switch.isChecked())
+        self.page._handle_advance_model_submit(self.manual)
+        self.assertEqual(self.page._current_data["sample_ref_number"], "SMPL-0001")
 
     def test_standard_completion_uses_settings_at_start(self):
         self.bar.chamber_switch.setChecked(True)
         self.bar.start_btn.click()
-        self.assertTrue(self.page._analysis_timer.isActive())
+        self.assertTrue(self.page.prediction_service.is_busy)
         self.assertFalse(self.card.advance_model.isEnabled())
         self.settings["concentration_config"]["alum_mass_g"] = 10
-        self.page._analysis_timer.start(0)
+        self.page.prediction_service._timer.start(0)
         settle()
         self.assertEqual(self.card.chemical_lbl.text(), "Aluminum sulfate")
         self.assertEqual(self.card.dosage_val_lbl.text(), "28.00")
@@ -95,7 +106,7 @@ class PredictionCardTests(QtCase):
         self.page._handle_advance_model_submit(self.manual)
         self.assertIn("Settings", self.page.note.text())
         self.assertIsNone(self.page._current_data)
-        self.assertFalse(self.page._analysis_timer.isActive())
+        self.assertFalse(self.page.prediction_service.is_busy)
 
     def test_manual_modal_replaces_previous_sample_and_keeps_flow_off_screen(self):
         self.page.show_prediction(dosage_recommendation_payload)
@@ -132,7 +143,7 @@ class PredictionCardTests(QtCase):
         self.assertEqual(self.card.dosage_val_lbl.text(), "21.00")
 
     def test_switching_only_changes_the_view(self):
-        self.page.show_prediction(build_mock_prediction(self.settings, pacl_stock_mg_per_ml=3))
+        self.page.show_prediction(dosage_recommendation_payload)
         original = deepcopy(self.page._current_data)
         self.assertEqual(self.card.alt_btn.accessibleName(), "Check Alternative Prediction")
         for _ in range(3):
@@ -171,9 +182,8 @@ class PredictionCardTests(QtCase):
         self.assertEqual(self.received, [])
 
     def test_pacl_comparison_never_appears_as_dispensing(self):
-        self.page.show_prediction(
-            build_mock_prediction(self.settings, self.manual, pacl_stock_mg_per_ml=3)
-        )
+        self.page.prediction_service.pacl_stock_mg_per_ml = 3
+        self.page._handle_advance_model_submit(self.manual)
         self.assertIn("3.00 mg/mL", self.card.sample_concentration_caption.text())
         self.assertEqual(self.card.volume_val_lbl.text(), "7.00 mL")
         self.assertEqual(self.card.dispense_caption.text(), "Comparison volume")
@@ -183,13 +193,11 @@ class PredictionCardTests(QtCase):
         self.assertFalse(self.bar.validate_btn.isEnabled())
 
     def test_missing_pacl_stock_clears_previous_volume_and_still_allows_alum(self):
-        self.page.show_prediction(
-            build_mock_prediction(self.settings, self.manual, pacl_stock_mg_per_ml=3)
-        )
+        self.page.prediction_service.pacl_stock_mg_per_ml = 3
+        self.page._handle_advance_model_submit(self.manual)
         self.assertEqual(self.card.volume_val_lbl.text(), "7.00 mL")
-        self.page.show_prediction(
-            build_mock_prediction(self.settings, self.manual, pacl_stock_mg_per_ml=None)
-        )
+        self.page.prediction_service.pacl_stock_mg_per_ml = None
+        self.page._handle_advance_model_submit(self.manual)
         self.assertEqual(self.card.volume_val_lbl.text(), "— mL")
         self.assertIn("unavailable", self.card.sample_concentration_caption.text())
         self.assertTrue(self.card.warning_lbl.isVisible())
@@ -200,9 +208,8 @@ class PredictionCardTests(QtCase):
         self.assertEqual(self.received[0]["selected_for_validation"], "alternative_prediction")
 
     def test_pacl_volume_rounds_only_for_display(self):
-        self.page.show_prediction(
-            build_mock_prediction(self.settings, self.manual, pacl_stock_mg_per_ml=11)
-        )
+        self.page.prediction_service.pacl_stock_mg_per_ml = 11
+        self.page._handle_advance_model_submit(self.manual)
         self.assertEqual(self.card.volume_val_lbl.text(), "1.91 mL")
         self.assertAlmostEqual(
             self.page._current_data["main_prediction"]["volume_to_dispense"], 21 / 11
@@ -251,9 +258,9 @@ class PredictionCardTests(QtCase):
         self.bar.chamber_switch.setChecked(True)
         self.bar.start_btn.click()
         self.page._reset()
-        self.page._on_analysis_complete()
+        self.page.prediction_service._finish_prediction()
         self.assertIsNone(self.page._current_data)
-        self.assertFalse(self.page._analysis_timer.isActive())
+        self.assertFalse(self.page.prediction_service.is_busy)
         self.assertTrue(self.card.advance_model.isEnabled())
 
 
@@ -266,6 +273,21 @@ class TreatmentHandoffTests(QtCase):
         self.window._navigate_to(self.page)
         self.window.show()
         settle()
+
+    def test_navigation_toggle_and_validation_preserve_service_counter(self):
+        service = self.window.prediction_service
+        self.assertIs(service, self.page.prediction_service)
+        manual = advanced_dosage_recommendation_payload["raw_water_quality"]
+        self.page._handle_advance_model_submit(manual)
+        self.assertEqual(self.page._current_data["sample_ref_number"], "SMPL-0001")
+        self.page.prediction_panel.alt_btn.click()
+        self.page.action_bar.validate_btn.click()
+        self.assertEqual(self.treatment._validation_data["sample_ref_number"], "SMPL-0001")
+        self.window._navigate_to(self.window.settings)
+        self.window._navigate_to(self.page)
+        self.page._handle_advance_model_submit(manual)
+        self.assertIs(self.window.prediction_service, service)
+        self.assertEqual(self.page._current_data["sample_ref_number"], "SMPL-0002")
 
     def test_main_alum_handoff(self):
         self.page.show_prediction(dosage_recommendation_payload)
@@ -296,6 +318,7 @@ class TreatmentHandoffTests(QtCase):
         self.assertEqual(self.treatment._current_volume, 16)
         self.assertEqual(self.treatment.summary_bar.pred_val.text(), "32.00 mg/L")
         self.assertIn("ALUMINUM SULFATE", self.treatment.summary_bar.dose_title.text())
+        self.assertEqual(data["recommendation"]["predicted_treatment"], "ALUMINUM_SULFATE")
         data["recommendation"]["predicted_dosage"] = 999
         self.assertEqual(data["alternative_prediction"]["predicted_dosage"], 32)
         self.assertNotIn("recommendation", self.page._current_data)
@@ -309,8 +332,9 @@ class TreatmentHandoffTests(QtCase):
 
     def test_pacl_volume_cannot_replace_the_selected_alum_target(self):
         manual = advanced_dosage_recommendation_payload["raw_water_quality"]
-        result = build_mock_prediction(settings_payload, manual, pacl_stock_mg_per_ml=3)
-        self.page.show_prediction(result)
+        self.window.prediction_service.pacl_stock_mg_per_ml = 3
+        self.page._handle_advance_model_submit(manual)
+        result = deepcopy(self.page._current_data)
         self.page.action_bar.validate_btn.click()
         self.assertIsNone(self.treatment._validation_data)
         self.page.prediction_panel.alt_btn.click()
