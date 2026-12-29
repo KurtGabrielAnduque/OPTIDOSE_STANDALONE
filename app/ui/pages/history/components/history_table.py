@@ -15,7 +15,7 @@ from app.utils.datetime_utils import format_datetime # import the shared date ti
 # (Header Label, Stretch Weight, Horizontal Alignment)
 COLUMN_SPECS = [
     ("Sample ID", 14, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-    ("Session Created", 16, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+    ("Session Started", 16, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
     ("Raw NTU", 11, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
     ("Predicted Dose", 13, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignCenter),
     ("Validated Dose", 13, Qt.AlignmentFlag.AlignCenter),
@@ -25,7 +25,7 @@ COLUMN_SPECS = [
 
 COLUMN_SPECS_HEADER = [
     ("Sample ID", 7, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
-    ("Session Created", 20, Qt.AlignmentFlag.AlignRight| Qt.AlignmentFlag.AlignVCenter),
+    ("Session Started", 20, Qt.AlignmentFlag.AlignRight| Qt.AlignmentFlag.AlignVCenter),
     ("Raw NTU", 15, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
     ("Predicted Dose", 14, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
     ("Validated Dose", 15, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
@@ -85,7 +85,7 @@ class HistoryRowButton(QPushButton):
         lbl_id.setAlignment(COLUMN_SPECS[0][2])
         row.addWidget(lbl_id, stretch=COLUMN_SPECS[0][1])
 
-        # Col 1: Session Created (Philippine time)
+        # Col 1: Session Started (Philippine time)
         lbl_date = QLabel(session_text)
         lbl_date.setObjectName("RowDateText")
 

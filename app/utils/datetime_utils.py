@@ -106,3 +106,58 @@ def format_time(value: str | datetime | None, *, fallback: str = "Unavailable") 
     return local.strftime(TIME_FORMAT) if local is not None else fallback
 
 
+def format_session_duration(started_at: str | datetime | None,
+    finished_at: str | datetime | None,
+    *,
+    fallback: str = "Unavailable",
+    ) -> str:    # lets output it as string
+
+    """Display elapsed time using total hours, including any full days."""
+    start = parse_timestamp(started_at)
+    finish = parse_timestamp(finished_at)
+
+    if start is None or finish is None or finish < start:
+        return fallback
+
+    elapsed = finish - start
+    seconds = elapsed // timedelta(seconds=1)
+
+    if elapsed and seconds == 0:
+        return "< 1 s"
+
+    hours, remainder = divmod(seconds, 3600)
+    minutes, seconds = divmod(remainder, 60)
+
+    return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+
+
+# function for time checking of analysis activity 
+# Just to ensures that a valid analysis timestamp exists.
+def require_analysis_time(
+        analyzed_at: str | datetime | None) -> datetime:
+    # Require an offset-aware analysis time for a new Treatment session.
+    analysis = parse_timestamp(analyzed_at)
+
+    if analysis is None:
+        raise ValueError("Invalid analysis time. Run a new prediction.")
+
+    return analysis
+
+# this function is used to maintain consistent chronological order of activities
+# done inside the system
+def validate_session_start(
+        analyzed_at: str | datetime | None,
+        session_started_at: str | datetime | None,
+    ) -> datetime:
+
+    # Return the start in UTC if it is at or after the analysis.
+    analysis = require_analysis_time(analyzed_at)
+    start = parse_timestamp(session_started_at)
+
+    if start is None:
+        raise ValueError("Invalid start. Check the clock.")
+
+    if start < analysis:
+        raise ValueError("Clock is behind analysis time.")
+
+    return start

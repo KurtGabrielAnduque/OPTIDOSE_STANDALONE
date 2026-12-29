@@ -26,7 +26,11 @@ from app.ui.pages.treatment.components.treatment_stage_view import TreatmentStag
 
 from app.utils.dashboard_computations import TURBIDITY_LIMIT # threshold checker
 
-from app.utils.datetime_utils import get_current_utc_timestamp # shared date time utilitty
+from app.utils.datetime_utils import ( # shared date time utilitty
+    get_current_utc_timestamp,
+    require_analysis_time,
+    validate_session_start,
+) 
 
 class TreatmentPage(QFrame):
     go_to_analysis_requested = Signal()
@@ -278,6 +282,9 @@ class TreatmentPage(QFrame):
         ):
             return
 
+        # Check the new prediction before stopping any existing session timers.
+        require_analysis_time(prediction_data.get("analyzed_at"))
+
         if procedure is None:
             procedure = incoming.get("treatment_procedure_configuration", {})
 
@@ -331,7 +338,21 @@ class TreatmentPage(QFrame):
             return
 
         if first_start:
-            validation["session_started_at"] = get_current_utc_timestamp()
+            # get the current time stamp to be set as session start
+            candidate = get_current_utc_timestamp()
+
+            try:
+                # check the chronological time order
+                # by comparing it with this function
+                validate_session_start(
+                    self._validation_data.get("analyzed_at"),
+                    candidate,
+                )
+            except ValueError as exc:
+                self.action_bar.show_warning(str(exc))
+                return
+
+            validation["session_started_at"] = candidate
         else:
             self._trial_no += 1
 

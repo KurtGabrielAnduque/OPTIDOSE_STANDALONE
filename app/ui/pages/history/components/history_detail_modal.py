@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.utils.datetime_utils import format_datetime # shared date time utitlity
+from app.utils.datetime_utils import format_datetime, format_session_duration # shared date time utitlity
 
 from app.ui.pages.settings.components.kpi_metric_box import KpiMetricBox
 from app.utils.dosage_utils import calculate_stock_concentration, format_amount
@@ -75,40 +75,52 @@ class HistoryDetailModal(QDialog):
         h_layout.setContentsMargins(20, 12, 20, 12)
         h_layout.setSpacing(10)
 
-        title_col = QVBoxLayout()
-        title_col.setSpacing(2)
+        title_col = QGridLayout()
+        title_col.setHorizontalSpacing(32)
+        title_col.setVerticalSpacing(2)
+        title_col.setColumnStretch(0, 1)
+        title_col.setColumnStretch(1, 1)
+
         sample_lbl = QLabel(f"Sample {record.get('sample_ref_number', '--')}")
         sample_lbl.setObjectName("ModalTitle")
+        title_col.addWidget(sample_lbl, 0, 0, 1, 2)
 
-        title_col.addWidget(sample_lbl)
-
-        def add_header_line(caption: str, value: str) -> QLabel:
+        def add_header_line(caption: str, value: str, row: int, col: int) -> QLabel:
             label = QLabel(
                 f"<span style='font-weight: 700; color: #09090B;'>{caption}:</span> "
                 f"{escape(value)}"
             )
             label.setObjectName("ModalDesc")
-            title_col.addWidget(label)
+            title_col.addWidget(label, row, col)
             return label
 
-        session_text = format_datetime(val.get("session_started_at"))
-        session_lbl = add_header_line("Session Started", session_text)
+        started_at = val.get("session_started_at")
+        finished_at = val.get("finished_session_at")
 
-        if session_text != "Unavailable":
-            session_lbl.setToolTip("Philippine time (UTC+08:00)")
+        for row, caption, stamp in (
+            (1, "Session Started", started_at),
+            (2, "Session Finished", finished_at),
+        ):
+            text = format_datetime(stamp)
+            label = add_header_line(caption, text, row, 0)
+            if text != "Unavailable":
+                label.setToolTip("Philippine time (UTC+08:00)")
 
-        # get the operator name in treatment_procedure_configuration
+        duration = format_session_duration(started_at, finished_at)
+        duration_lbl = add_header_line("Session Duration", duration, 1, 1)
+        if duration != "Unavailable":
+            duration_lbl.setToolTip("Elapsed time including retests (HH:MM:SS)")
+
         operator = str(proc.get("name") or "").strip()
         if operator:
-            add_header_line("Operator", operator)
-
+            operator_lbl = add_header_line("Operator", operator, 2, 1)
+            operator_lbl.setWordWrap(True)
 
         status_raw = str(val.get("overall_status") or "in_progress").strip().lower()
         status_badge = QLabel(status_raw.replace("_", " ").upper())
         status_badge.setObjectName(self._badge_object_name(status_raw))
 
-        h_layout.addLayout(title_col)
-        h_layout.addStretch()
+        h_layout.addLayout(title_col, stretch=1)
         h_layout.addWidget(status_badge, alignment=Qt.AlignmentFlag.AlignTop)
         root.addWidget(header)
 

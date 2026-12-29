@@ -6,8 +6,11 @@ from PySide6.QtCore import QObject, QTimer, Signal
 
 from app.mock_data.dosage_data import ALUM
 from app.utils.dashboard_computations import TURBIDITY_LIMIT, number_or_none
-from app.utils.datetime_utils import get_current_utc_timestamp, parse_timestamp
-
+from app.utils.datetime_utils import (
+    get_current_utc_timestamp,
+    parse_timestamp,
+    validate_session_start,
+)
 
 def checked_trial(trial: dict) -> dict:
     """Use the measured value at full precision, even if a mock status disagrees."""
@@ -40,9 +43,15 @@ def build_result_payload(session: dict, *, above_target_confirmed: bool = False)
     val = record.get("validation")
     if not isinstance(val, dict) or not val:
         raise ValueError("Treatment session data is required.")
-    start = parse_timestamp(val.get("session_started_at"))
-    if start is None or val.get("finished_session_at") is not None:
-        raise ValueError("An open session with a valid start time is required.")
+    
+    if val.get("finished_session_at") is not None:
+        raise ValueError("This session has already finished.")
+
+    start = validate_session_start(
+        record.get("analyzed_at"),
+        val.get("session_started_at"),
+    )
+        
     trials = val.get("validation_trials")
     if not isinstance(trials, list) or not trials:
         raise ValueError("Complete an assessment before saving.")
