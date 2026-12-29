@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 
 from app.mock_data.dosage_data import ALTERNATIVE, ALUM, MAIN, PACL, manual_prediction_input
 from app.mock_data.history_data import history_dashboard_data
-from app.mock_data.treatment_data import final_data_for_prediction_page, validation_result_data
+from app.mock_data.treatment_data import final_data_for_prediction_page, mock_assessment_readings
 from app.mock_services.mock_treatment_service import build_result_payload
 from app.ui.main_window import MainWindow
 from app.ui.pages.treatment.treatment_page import TreatmentPage
@@ -73,9 +73,8 @@ class TreatmentSavingTests(unittest.TestCase):
         self.bar.chamber_switch.setChecked(True)
         self.bar.start_assess_btn.click()
         self.fire(self.page._extraction_timer)
-        templates = validation_result_data[0]["validation"]["validation_trials"]
-        template = templates[min(self.page._trial_no, len(templates)) - 1]
-        with patch.dict(template["resulting_water_quality"], turbidity=ntu):
+        source = min(self.page._trial_no, len(mock_assessment_readings))
+        with patch.dict(mock_assessment_readings[source - 1], turbidity=ntu):
             self.fire(self.page._assess_timer)
 
     def save(self, when=FINISH):

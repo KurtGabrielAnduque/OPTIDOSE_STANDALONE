@@ -152,16 +152,42 @@ class AdjustmentTests(TestCase):
 
     def test_extra_retest_identifies_reused_mock_and_keeps_sample_id(self):
         win = self.keep(MainWindow())
+
         page = win.dosage_recommendation
+
         page._handle_advance_model_submit(manual_prediction_input)
+
         page.prediction_panel.alt_btn.click()
+
         page.action_bar.validate_btn.click()
+
         treatment = win.treatment
+        
+        bar = treatment.action_bar
+
+        def fire(timer):
+            self.assertTrue(timer.isActive())
+            timer.stop()
+            timer.timeout.emit()
+
         for trial in (1, 2, 3):
-            treatment._trial_no = trial
-            treatment._on_assessment_complete()
+            if trial > 1:
+                dose = 32.0 + trial
+                treatment._on_dosage_adjusted(dose, dose / 2)
+            bar.chamber_switch.setChecked(True)
+            bar.start_coag_btn.click()
+            fire(treatment._coag_timer)
+            bar.chamber_switch.setChecked(True)
+            bar.start_assess_btn.click()
+            fire(treatment._extraction_timer)
+            fire(treatment._assess_timer)
             self.assertEqual(treatment._latest_trial["trial_no"], trial)
             self.assertEqual(treatment._validation_data["sample_ref_number"], "SMPL-0001")
+            
+        self.assertEqual(len(treatment._validation_data["validation"]["validation_trials"]), 3)
+
         self.assertIn("REUSED MOCK", treatment.trial_pill.text())
+
         self.assertEqual(treatment._latest_trial["mock_source_trial"], 2)
+
         self.assertTrue(treatment._latest_trial["is_mock"])

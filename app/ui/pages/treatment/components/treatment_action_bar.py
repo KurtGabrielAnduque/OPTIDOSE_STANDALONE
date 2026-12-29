@@ -117,9 +117,9 @@ class TreatmentActionBar(QFrame):
 
         if self._current_stage == "coagulation_complete":
             self.toggle_lbl.setText(
-                "Empty Jar is secured in the sensor Chamber"
+                "Empty collection jar secured"
                 if checked
-                else "Confirm an empty jar is placed in the analysis chamber"
+                else "Confirm the empty collection jar is secured"
             )
 
         if self._current_stage in ("idle", "retest_idle"):
@@ -140,6 +140,11 @@ class TreatmentActionBar(QFrame):
         for w in (self.toggle_box, self.toggle_lbl):
             w.style().unpolish(w)
             w.style().polish(w)
+
+    # Expose the existing stage through a read-only property.
+    @property
+    def current_stage(self) -> str:
+        return self._current_stage
 
     def is_sample_secured(self) -> bool:
         return self.chamber_switch.isChecked()
@@ -183,11 +188,11 @@ class TreatmentActionBar(QFrame):
             self.start_assess_btn.show()
 
         elif stage == "extracting":
-                    self.busy_btn.setText("Extracting Clarfied Water...")
-                    self.busy_btn.show()
+            self.busy_btn.setText("Extracting clarified water…")
+            self.busy_btn.show()
 
         elif stage == "analyzing":
-            self.busy_btn.setText("Measuring Post-Treatment Water Quality...")
+            self.busy_btn.setText("Measuring clarified water turbidity…")
             self.busy_btn.show()
 
         elif stage == "results":

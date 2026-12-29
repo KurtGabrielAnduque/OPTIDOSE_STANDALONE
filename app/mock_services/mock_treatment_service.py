@@ -5,6 +5,7 @@ from copy import deepcopy
 from PySide6.QtCore import QObject, QTimer, Signal
 
 from app.mock_data.dosage_data import ALUM
+from app.mock_data.treatment_data import mock_assessment_readings
 from app.utils.dashboard_computations import TURBIDITY_LIMIT, number_or_none
 from app.utils.datetime_utils import (
     get_current_utc_timestamp,
@@ -12,28 +13,52 @@ from app.utils.datetime_utils import (
     validate_session_start,
 )
 
-def checked_trial(trial: dict) -> dict:
-    """Use the measured value at full precision, even if a mock status disagrees."""
-    result = deepcopy(trial)
-    quality = result.get("resulting_water_quality")
-    if not isinstance(quality, dict) or "turbidity" not in quality:
+
+def _checked_quality(readings: dict, *, full: bool) -> dict:
+    """New mock trials need all four readings. Older calls can supply just NTU."""
+    if not isinstance(readings, dict):
         raise ValueError("Missing water quality readings.")
+    if full and readings.get("alkalinity") is not None:
+        raise ValueError("Treated alkalinity is not collected.")
+
+    fields = ("turbidity", "ph", "conductivity", "temperature") if full else ("turbidity",)
+    quality = {} if full else dict(readings)
+    for key in fields:
+        try:
+            value = number_or_none(readings.get(key))
+        except OverflowError as exc:
+            raise ValueError(f"Invalid {key} reading.") from exc
+        if (
+            value is None
+            or (key == "ph" and not 0 <= value <= 14)
+            or (key in ("turbidity", "conductivity") and value < 0)
+        ):
+            raise ValueError(f"Invalid {key} reading.")
+        quality[key] = value
+    if full:
+        quality["alkalinity"] = None
+    return quality
+
+
+def checked_trial(trial: dict) -> dict:
+    """Validate the applied dose and derive the outcome from unrounded NTU."""
+    result = deepcopy(trial)
+    quality = _checked_quality(
+        result.get("resulting_water_quality"), full=result.get("is_mock") is True
+    )
     try:
-        ntu = number_or_none(quality.get("turbidity"))
         dose = number_or_none(result.get("applied_dosage"))
         volume = number_or_none(result.get("applied_volume"))
     except OverflowError as exc:
         raise ValueError("A reading is outside the numeric range.") from exc
-    if ntu is None or ntu < 0:
-        raise ValueError("Invalid turbidity reading.")
     if dose is None or dose <= 0 or volume is None or volume <= 0:
         raise ValueError("Invalid applied dosage or volume.")
     if result.get("applied_chemical") != ALUM:
         raise ValueError("Only aluminum sulfate can be validated.")
-    quality["turbidity"] = ntu
+    result["resulting_water_quality"] = quality
     result["applied_dosage"] = dose
     result["applied_volume"] = volume
-    result["status"] = "passed" if ntu <= TURBIDITY_LIMIT else "failed"
+    result["status"] = "passed" if quality["turbidity"] <= TURBIDITY_LIMIT else "failed"
     return result
 
 
@@ -99,6 +124,25 @@ class MockTreatmentService(QObject):
         self._timer.setSingleShot(True)
         self._timer.setInterval(delay_ms)
         self._timer.timeout.connect(self._finish_save)
+
+
+    def complete_assessment(
+        self, trial_no: int, *, chemical: str, dosage: float, volume: float
+    ) -> dict:
+        """Simulate one final response and attach the current trial's dosing data."""
+        if type(trial_no) is not int or trial_no < 1 or not mock_assessment_readings:
+            raise ValueError("No mock readings for this trial.")
+        source = min(trial_no, len(mock_assessment_readings))
+        readings = mock_assessment_readings[source - 1]
+        return checked_trial({
+            "trial_no": trial_no,
+            "is_mock": True,
+            "mock_source_trial": source,
+            "applied_chemical": chemical,
+            "applied_dosage": dosage,
+            "applied_volume": volume,
+            "resulting_water_quality": readings,
+        })
 
     def list_records(self) -> list[dict]:
         return deepcopy(self._records)

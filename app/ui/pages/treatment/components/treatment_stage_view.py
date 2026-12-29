@@ -13,7 +13,6 @@ POST_PARAMS = [
     ("pH", "ph", "—"),
     ("Conductivity", "conductivity", "µS/cm"),
     ("Temperature", "temperature", "°C"),
-    ("Alkalinity", "alkalinity", "mg/L"),
 ]
 
 
@@ -48,40 +47,31 @@ class TreatmentStageView(QStackedWidget):
             highlight=True,
         )
 
-        # state coagulation_complete after esp 32 send a complete process to the service layer
         self._page_coag_done = self._build_status_card(
-            eyebrow="STAGE 2 · POST-TREATMENT MEASUREMENT",
+            eyebrow="STAGE 2 · TREATED WATER ASSESSMENT",
             title="Coagulation & Settling Complete",
             desc=(
-                "All mixing and settling phases have finished."
-                "Please secure the an empty Jar for dispensing of the extracted clarified water"
-                "This process also perform the post treatment analysis after the extraction"
+                "Secure an empty collection jar and start the assessment. "
+                "The system will record pH, conductivity and temperature "
+                "in the treatment jar before extraction."
             ),
             highlight=False,
         )
 
-        # state extraction after the the operator start the treatment assessment button 
-        # service layer sends a signal to the esp32 to perform clarified water extraction
         self._page_extracting = self._build_status_card(
-            eyebrow="STAGE 2.1 · MEASURING CLARIFIED WATER",
-            title="Extraction of the Clarified Water...",
+            eyebrow="STAGE 2.1 · EXTRACTION",
+            title="Extracting Clarified Water…",
             desc=(
-                "The system is transferring clarified water "
-                "from the treatment chamber to the sensor chamber."
+                "The system is transferring clarified water to the collection jar. "
+                "All four readings will appear together after assessment."
             ),
             highlight=True,
         )
 
-        # state analyzing: after the extraction phase in the system the esp32 will just send a status of analyzing
-        # just to notify the user that its measuring the clarified water
         self._page_analyzing = self._build_status_card(
-            eyebrow="STAGE 2.2 · MEASURING CLARIFIED WATER",
-            title="Analyzing Post-Treatment Water Quality...",
-            desc=(
-                "Measuring treated-water turbidity, pH, "
-                "conductivity, and temperature. Alkalinity "
-                "will be estimated by the Python service."
-            ),
+            eyebrow="STAGE 2.2 · TURBIDITY",
+            title="Measuring Clarified Water Turbidity…",
+            desc="The system is reading turbidity in the collection jar.",
             highlight=True,
         )
 
@@ -185,7 +175,7 @@ class TreatmentStageView(QStackedWidget):
 
         # =================================================================
                 # RIGHT FRAME : KPI CARDS FOR the other resulting water quality parameter
-        # Right 2x2 Grid: Post-Treatment Sub-Parameters + Trial Summary
+        # One row of three treatment jar measurements.
         right_col = QVBoxLayout()
         right_col.setSpacing(8)
 
@@ -212,7 +202,8 @@ class TreatmentStageView(QStackedWidget):
             t_layout.addWidget(name_lbl)
             t_layout.addWidget(val_lbl)
             t_layout.addWidget(unit_lbl)
-            grid.addWidget(tile, idx // 2, idx % 2)
+            grid.addWidget(tile, 0, idx)
+            grid.setColumnStretch(idx, 1)
 
         right_col.addLayout(grid, stretch=1)
         # =========================================
