@@ -4,15 +4,89 @@ from copy import deepcopy
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
-from app.mock_data.dosage_data import ALUM
+from app.mock_data.dosage_data import ALTERNATIVE, ALUM, MAIN, RAW_SAMPLE_VOLUME_ML
+from app.mock_services.mock_prediction_service import READING_LIMITS
 from app.mock_data.treatment_data import mock_assessment_readings
 from app.utils.dashboard_computations import TURBIDITY_LIMIT, number_or_none
 from app.utils.datetime_utils import (
     get_current_utc_timestamp,
     parse_timestamp,
+    require_analysis_time,
     validate_session_start,
 )
 
+
+def prepare_treatment_session(prediction: dict, *, procedure=None) -> dict:
+    """Check the new input without changing the open session or starting a clock."""
+    if not isinstance(prediction, dict) or prediction.get("status") != "prediction_complete":
+        raise ValueError("A completed prediction is required.")
+    for key in ("analysis_request_id", "sample_ref_number"):
+        value = prediction.get(key)
+        if not isinstance(value, str) or not value.strip() or value != value.strip():
+            raise ValueError("Check the analysis request ID and sample reference.")
+    require_analysis_time(prediction.get("analyzed_at"))
+
+    incoming = prediction.get("validation")
+    if incoming is None:
+        incoming = {}
+    if (
+        not isinstance(incoming, dict)
+        or incoming.get("id") is not None
+        or incoming.get("session_started_at") is not None
+        or incoming.get("finished_session_at") is not None
+        or incoming.get("validation_trials", []) != []
+        or incoming.get("final_validated_dosage") is not None
+        or incoming.get("overall_status", "in_progress") != "in_progress"
+    ):
+        raise ValueError("An existing session cannot be loaded as a new prediction.")
+
+    rec = prediction.get("recommendation")
+    role = prediction.get("selected_for_validation")
+    if (
+        not isinstance(rec, dict)
+        or rec.get("predicted_treatment") != ALUM
+        or rec.get("treatment_supported") is not True
+        or role not in (MAIN, ALTERNATIVE)
+        or prediction.get(role) != rec
+    ):
+        raise ValueError("Select a supported aluminum sulfate prediction.")
+    stock = rec.get("concentration_configuration")
+    raw = prediction.get("raw_water_quality")
+    if not isinstance(stock, dict) or not isinstance(raw, dict):
+        raise ValueError("Missing stock configuration or raw readings.")
+    if prediction.get("raw_sample_volume_ml") != RAW_SAMPLE_VOLUME_ML:
+        raise ValueError("A 1 L raw sample is required.")
+
+    # Validate everything the page will format before retiring the current session.
+    try:
+        for key in ("turbidity", "ph", "conductivity", "temperature", "alkalinity"):
+            value = number_or_none(raw.get(key))
+            if value is None or not 0 <= value <= READING_LIMITS[key]:
+                raise ValueError(f"Invalid raw {key} reading.")
+        for value in (
+            rec.get("predicted_dosage"), rec.get("volume_to_dispense"),
+            stock.get("stock_solution_volume_l"), stock.get("alum_mass_g"),
+        ):
+            number = number_or_none(value)
+            if number is None or number <= 0:
+                raise ValueError("Check the dosage, dispensing volume and stock configuration.")
+    except OverflowError as exc:
+        raise ValueError("A prediction value is outside the numeric range.") from exc
+
+    if procedure is None:
+        procedure = incoming.get("treatment_procedure_configuration", {})
+    if not isinstance(procedure, dict):
+        raise ValueError("Invalid treatment configuration.")
+    session = deepcopy(prediction)
+    session["validation"] = {
+        "session_started_at": None,
+        "finished_session_at": None,
+        "treatment_procedure_configuration": deepcopy(procedure),
+        "validation_trials": [],
+        "final_validated_dosage": None,
+        "overall_status": "in_progress",
+    }
+    return session
 
 def _checked_quality(readings: dict, *, full: bool) -> dict:
     """New mock trials need all four readings. Older calls can supply just NTU."""
@@ -143,6 +217,9 @@ class MockTreatmentService(QObject):
             "applied_volume": volume,
             "resulting_water_quality": readings,
         })
+
+    def has_saved_request(self, request_id: str) -> bool:
+        return any(row.get("analysis_request_id") == request_id for row in self._records)
 
     def list_records(self) -> list[dict]:
         return deepcopy(self._records)

@@ -1,6 +1,7 @@
 from copy import deepcopy
 
-from PySide6.QtWidgets import QHBoxLayout, QMainWindow, QStackedWidget, QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QHBoxLayout, QMainWindow, QMessageBox, QStackedWidget, QWidget
 
 from app.mock_data.history_data import history_dashboard_data
 from app.mock_services.mock_prediction_service import MockPredictionService
@@ -94,30 +95,75 @@ class MainWindow(QMainWindow):
         if hasattr(self.navigation_bar, "_refresh_button_icons"):
             self.navigation_bar._refresh_button_icons()
 
+    def _choose_treatment_session(self, current_ref: str, next_ref: str, trials: int) -> str:
+        box = QMessageBox(self)
+        box.setWindowTitle("Unfinished Treatment session")
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setTextFormat(Qt.TextFormat.PlainText)
+        box.setText(f"Resume treatment for {current_ref}?")
+        incoming = (
+            f"a new analysis for {next_ref}" if current_ref == next_ref else next_ref
+        )
+        progress = (
+            "No trials have been completed yet." if trials == 0
+            else f"This session has {trials} unsaved trial{'s' if trials != 1 else ''}."
+        )
+        box.setInformativeText(
+            f"{progress}\n\n"
+            f"Discard and load will erase this session and open {incoming} "
+            "without saving to History.\n\n"
+            "Cancel keeps you on Dosage Prediction."
+        )
+        resume = box.addButton("Resume session", QMessageBox.ButtonRole.AcceptRole)
+        discard = box.addButton("Discard and load", QMessageBox.ButtonRole.DestructiveRole)
+        cancel = box.addButton(QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(resume)
+        box.setEscapeButton(cancel)
+        try:
+            box.exec()
+            if box.clickedButton() is discard:
+                return "discard"
+            if box.clickedButton() is resume:
+                return "resume"
+            return "cancel"
+        finally:
+            box.deleteLater()
+
     def _handle_validate_dosage(self, prediction_data: dict) -> None:
-        # Recheck the explicit selection even if this slot is called directly.
+        page = self.dosage_recommendation
+        if not isinstance(prediction_data, dict):
+            page.show_notice("A completed prediction is required.")
+            return
         role = prediction_data.get("selected_for_validation")
         try:
-            target = self.prediction_service.validation_target(prediction_data, role)
+            payload = deepcopy(prediction_data)
+            payload["recommendation"] = self.prediction_service.validation_target(payload, role)
+            settings = self.settings.settings_service.get_active_configuration()
+            if (
+                not settings or settings.get("id") != payload.get("settings_id")
+                or not isinstance(settings.get("name"), str) or not settings["name"].strip()
+                or not isinstance(settings.get("coagulation_config"), dict)
+            ):
+                raise ValueError("Review the active Treatment settings first.")
+            procedure = {k: deepcopy(settings[k]) for k in ("id", "name", "coagulation_config")}
+
+            def resolve(current_ref, next_ref, trials):
+                decision = self._choose_treatment_session(current_ref, next_ref, trials)
+                if decision == "discard":
+                    # Settings can finish saving while a modal runs its Qt event loop.
+                    self.prediction_service.validation_target(payload, role)
+                return decision
+
+            show_treatment = self.treatment.load_validation_data(
+                payload, procedure=procedure, resolve_conflict=resolve
+            )
         except ValueError as exc:
-            self.dosage_recommendation.show_notice(str(exc))
+            page.show_notice(str(exc))
             return
-
-        # The Treatment summary still reads its own copy of the selected recommendation.
-        payload = deepcopy(prediction_data)
-        payload["recommendation"] = target
-
-        # access the current active settings get their current configuratino
-        # save it as a settings used by the session
-        settings = self.settings.settings_service.get_active_configuration()
-        procedure = {key: deepcopy(settings[key]) for key in ("id", "name", "coagulation_config")}
-        try:
-            self.treatment.load_validation_data(payload, procedure=procedure)
-        except ValueError as exc:
-            self.dosage_recommendation.show_notice(str(exc))
-            return
-        self._navigate_to(self.treatment)
-
+        page.show_notice()
+        if show_treatment:
+            self._navigate_to(self.treatment)
+            
     def _refresh_treatment_records(self, _saved_record: dict) -> None:
         records = self.treatment.treatment_service.list_records()
         self.history.set_records(records)

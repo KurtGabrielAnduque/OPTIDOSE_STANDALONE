@@ -193,13 +193,19 @@ class TreatmentPageTimingTests(unittest.TestCase):
         self.assertEqual(self.validation["session_started_at"], START_TEXT)
         self.now.assert_called_once_with()
 
-    def test_new_analysis_clears_old_timers_and_gets_its_own_start(self):
+    def test_running_coagulation_is_protected_and_confirmed_switch_gets_its_own_start(self):
         self.load()
         self.start()
         old = self.validation
+        old_timer = self.page._coag_timer.timerId()
         self.now.return_value = START + timedelta(hours=1)
         other = dict(self.sample, sample_ref_number="SMPL-0002", analysis_request_id="analysis-2")
-        self.page.load_validation_data(other)
+        with self.assertRaisesRegex(ValueError, "running"):
+            self.page.load_validation_data(other)
+        self.assertIs(self.validation, old)
+        self.assertEqual(self.page._coag_timer.timerId(), old_timer)
+        self.fire(self.page._coag_timer)
+        self.page.load_validation_data(other, resolve_conflict=lambda *_: "discard")
         self.assertFalse(self.page._coag_timer.isActive())
         self.assertIsNone(self.validation["session_started_at"])
         self.assertIsNone(self.validation["finished_session_at"])

@@ -20,7 +20,12 @@ from app.mock_data.dosage_data import ALUM, RAW_SAMPLE_VOLUME_ML # constants
 
 
 
-from app.mock_services.mock_treatment_service import MockTreatmentService, checked_trial # mock treatment service layer
+from app.mock_services.mock_treatment_service import (
+    MockTreatmentService,
+    checked_trial,
+    prepare_treatment_session,
+)
+
 from app.ui.pages.treatment.components.baseline_summary_bar import BaselineSummaryBar
 from app.ui.pages.treatment.components.dosage_adjustment_modal import DosageAdjustmentModal
 from app.ui.pages.treatment.components.treatment_action_bar import TreatmentActionBar
@@ -30,7 +35,6 @@ from app.utils.dashboard_computations import TURBIDITY_LIMIT # threshold checker
 
 from app.utils.datetime_utils import ( # shared date time utilitty
     get_current_utc_timestamp,
-    require_analysis_time,
     validate_session_start,
 ) 
 
@@ -42,6 +46,7 @@ class TreatmentPage(QFrame):
         super().__init__()
         self.setObjectName("TreatmentPageFrame")
         self._saving = False
+        self._choosing_session = False
         self.treatment_service = MockTreatmentService(records, parent=self)
         self.treatment_service.session_saved.connect(self._on_session_saved)
         self.treatment_service.save_failed.connect(self._on_save_failed)
@@ -256,78 +261,86 @@ class TreatmentPage(QFrame):
     def _is_locked(self) -> bool:
         return (
             self._saving
+            or self._choosing_session
             or self._validation_data is None
             or self._validation_data["validation"]["finished_session_at"] is not None
         )
 
-    def load_validation_data(self, prediction_data: dict, *, procedure=None) -> None:
-        """Create an independent Treatment session from a prediction."""
+    def has_unfinished_session(self) -> bool:
+        if self._validation_data is None:
+            return False
+        val = self._validation_data["validation"]
+        return val["finished_session_at"] is None and (
+            val["session_started_at"] is not None
+            or bool(val["validation_trials"])
+            or self._retest_pending
+        )
+
+    def load_validation_data(
+        self, prediction_data: dict, *, procedure=None, resolve_conflict=None
+    ) -> bool:
+        """Return True to show Treatment, False to stay on Prediction."""
         if self._saving:
             raise ValueError("Please wait for the current session to finish saving.")
-        rec = prediction_data.get("recommendation") or {}
-        if (
-            rec.get("predicted_treatment") != ALUM
-            or rec.get("treatment_supported", True) is not True
-        ):
-            raise ValueError("Only aluminum sulfate can be validated.")
-        conc = rec["concentration_configuration"]
+        if self._choosing_session:
+            raise ValueError("Finish the current session choice first.")
 
-        # Prediction normally has no validation key. Accept an unused Part 1 template.
-        incoming = prediction_data.get("validation")
-        if incoming is None:
-            incoming = {}
-        if (
-            not isinstance(incoming, dict)
-            or incoming.get("session_started_at") is not None
-            or incoming.get("finished_session_at") is not None
-            or incoming.get("validation_trials")
-            or incoming.get("overall_status", "in_progress") != "in_progress"
-        ):
-            raise ValueError("An existing session cannot be loaded as a new prediction.")
-
-        request_id = prediction_data.get("analysis_request_id")
+        candidate = prepare_treatment_session(prediction_data, procedure=procedure)
+        request_id = candidate["analysis_request_id"]
         current = self._validation_data
-        if (
-            request_id
-            and current
-            and current.get("analysis_request_id") == request_id
-            and current["validation"]["session_started_at"] is not None
-        ):
-            return
+        if current and current.get("analysis_request_id") == request_id:
+            if current["sample_ref_number"] != candidate["sample_ref_number"]:
+                raise ValueError("The analysis request ID belongs to a different sample.")
+            # Preserve the existing stage, trial list, adjusted dose and settings.
+            # A saved session stays read-only.
+            return True
 
-        # Check the new prediction before stopping any existing session timers.
-        require_analysis_time(prediction_data.get("analyzed_at"))
+        if self.treatment_service.has_saved_request(request_id):
+            raise ValueError("This analysis was already saved. Open History to review it.")
 
-        if procedure is None:
-            procedure = incoming.get("treatment_procedure_configuration", {})
+        if self.has_unfinished_session():
+            if self.action_bar.current_stage not in ("coagulation_complete", "results", "retest_idle"):
+                raise ValueError("Treatment is running. Wait for the current step to finish.")
+            if resolve_conflict is None:
+                raise ValueError("An unfinished Treatment session needs an operator decision.")
 
+            self._choosing_session = True
+            try:
+                choice = resolve_conflict(
+                    current["sample_ref_number"],
+                    candidate["sample_ref_number"],
+                    len(current["validation"]["validation_trials"]),
+                )
+            finally:
+                self._choosing_session = False
+
+            if choice == "resume":
+                return True
+            if choice != "discard":
+                return False
+
+        # Only this path may replace the active page.
+        self._install_session(candidate)
+        return True
+
+    def _install_session(self, session: dict) -> None:
+        rec = session["recommendation"]
+        stock = rec["concentration_configuration"]
         self._coag_timer.stop()
         self._extraction_timer.stop()
         self._assess_timer.stop()
-        self._validation_data = deepcopy(prediction_data)
-        self._validation_data["validation"] = {
-            "session_started_at": None,
-            "finished_session_at": None,
-            "treatment_procedure_configuration": deepcopy(procedure),
-            "validation_trials": [],
-            "final_validated_dosage": None,
-            "overall_status": "in_progress",
-        }
-
+        self._validation_data = session
         self._trial_no = 1
         self._latest_trial = None
         self._current_dosage = float(rec["predicted_dosage"])
         self._current_volume = float(rec["volume_to_dispense"])
-        self._stock_solution_volume_l = float(conc["stock_solution_volume_l"])
-        self._raw_sample_volume_ml = float(
-            prediction_data.get("raw_sample_volume_ml", RAW_SAMPLE_VOLUME_ML)
-        )
-        self._alum_mass_g = float(conc["alum_mass_g"])
+        self._stock_solution_volume_l = float(stock["stock_solution_volume_l"])
+        self._raw_sample_volume_ml = float(session["raw_sample_volume_ml"])
+        self._alum_mass_g = float(stock["alum_mass_g"])
 
-        self.sample_pill.setText(prediction_data.get("sample_ref_number"))
-        self.trial_pill.setText(f"TRIAL {self._trial_no}")
-        self.summary_bar.set_data(self._validation_data, self._current_dosage, self._current_volume)
-
+        self.sample_pill.setText(session["sample_ref_number"])
+        self.trial_pill.setText("TRIAL 1")
+        self.summary_bar.set_data(session, self._current_dosage, self._current_volume)
         self._show_stage("idle")
         self.root_stack.setCurrentWidget(self.active_view)
 

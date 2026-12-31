@@ -263,11 +263,17 @@ class TreatmentAssessmentTests(unittest.TestCase):
         self.assertEqual(self.trials[0]["applied_dosage"], 28.0)
         self.assertIsNone(self.page._validation_data["validation"]["finished_session_at"])
 
-    def test_new_prediction_cancels_inflight_assessment_and_late_callbacks(self):
+    def test_inflight_assessment_finishes_before_explicit_switch_and_late_callback(self):
         self.settle()
         self.begin()
         self.fire(self.page._extraction_timer)
-        self.page.load_validation_data(deepcopy(final_data_for_prediction_page[1]))
+        other = deepcopy(final_data_for_prediction_page[1])
+        with self.assertRaisesRegex(ValueError, "running"):
+            self.page.load_validation_data(other)
+        self.assertTrue(self.page._assess_timer.isActive())
+        self.fire(self.page._assess_timer)
+        self.assertEqual(len(self.trials), 1)
+        self.page.load_validation_data(other, resolve_conflict=lambda *_: "discard")
         self.assertFalse(self.page._assess_timer.isActive())
         with patch.object(self.service, "complete_assessment") as complete:
             self.page._on_assessment_complete()
@@ -296,7 +302,10 @@ class TreatmentAssessmentTests(unittest.TestCase):
     def test_only_unrounded_turbidity_controls_the_target(self):
         for ntu, expected in ((5.0, "passed"), (5.001, "failed")):
             with self.subTest(ntu=ntu):
-                self.page.load_validation_data(dict(self.sample, analysis_request_id=str(ntu)))
+                self.page.load_validation_data(
+                    dict(self.sample, analysis_request_id=str(ntu)),
+                    resolve_conflict=lambda *_: "discard",
+                )
                 self.settle()
                 self.begin()
                 with patch.dict(mock_assessment_readings[0], ph=5.9, turbidity=ntu):
