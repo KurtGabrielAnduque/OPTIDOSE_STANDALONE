@@ -17,17 +17,24 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.utils.datetime_utils import format_datetime, format_session_duration # shared date time utitlity
-
 from app.ui.pages.settings.components.kpi_metric_box import KpiMetricBox
+from app.utils.datetime_utils import format_datetime, format_session_duration
 from app.utils.dosage_utils import calculate_stock_concentration, format_amount
+from app.utils.history_utils import (
+    HistoryResult,
+    amount_text,
+    as_dict,
+    dict_rows,
+    positive_amount,
+    sample_reference,
+    selected_recommendation,
+)
 from app.utils.treatment_utils import (
     format_turbidity,
-    get_latest_completed_trial,
     get_trial_number,
     get_trial_status,
     get_trial_turbidity,
-    number_or_none as _safe_float,
+    number_or_none,
 )
 
 
@@ -38,7 +45,7 @@ def _display_val(value):
 class HistoryDetailModal(QDialog):
     def __init__(self, record: dict, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(f"Treatment Record — {record.get('sample_ref_number', '')}")
+        self.setWindowTitle(f"Treatment Record — {sample_reference(record)}")
         self.setModal(True)
         self.setFixedSize(680, 480)
         self.setObjectName("HistoryDetailDialog")
@@ -49,24 +56,23 @@ class HistoryDetailModal(QDialog):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
 
-        raw_wq = record.get("raw_water_quality") or {}
-        rec = record.get("recommendation") or {}
-        val = record.get("validation") or {}
-        proc = val.get("treatment_procedure_configuration") or {}
-        analysis_cfg = record.get("analysis_config") or proc.get("analysis_config") or {}
-        coag_cfg = proc.get("coagulation_config") or {}
-        conc_cfg = rec.get("concentration_configuration") or {}
+        result = HistoryResult.from_record(record)
+        raw_wq = as_dict(record.get("raw_water_quality"))
+        rec = selected_recommendation(record)
+        val = as_dict(record.get("validation"))
+        proc = as_dict(val.get("treatment_procedure_configuration"))
+        analysis_cfg = as_dict(record.get("analysis_config", proc.get("analysis_config")))
+        if record.get("input_source") == "manual" or record.get("prediction_mode") == "advance":
+            analysis_cfg = {}
+        coag_cfg = as_dict(proc.get("coagulation_config"))
+        conc_cfg = as_dict(rec.get("concentration_configuration"))
 
-        # Keep pending trials in the log, but use a completed measurement for the grid.
-        source = val.get("validation_trials")
-        if not isinstance(source, (list, tuple)):
-            source = []
+        # Preserve the complete log while reading final values from one completed trial.
         trials = sorted(
-            (trial for trial in source if isinstance(trial, dict)),
+            dict_rows(val.get("validation_trials")),
             key=lambda trial: get_trial_number(trial) or 0,
         )
-        final_trial = get_latest_completed_trial(trials)
-        final_rwq = (final_trial.get("resulting_water_quality") or {}) if final_trial else {}
+        final_rwq = as_dict(as_dict(result.final_trial).get("resulting_water_quality"))
 
         # 1. ======================= Header ===================
         header = QFrame()
@@ -81,7 +87,8 @@ class HistoryDetailModal(QDialog):
         title_col.setColumnStretch(0, 1)
         title_col.setColumnStretch(1, 1)
 
-        sample_lbl = QLabel(f"Sample {record.get('sample_ref_number', '--')}")
+        sample_lbl = QLabel(f"Sample {sample_reference(record)}")
+        sample_lbl.setTextFormat(Qt.TextFormat.PlainText)
         sample_lbl.setObjectName("ModalTitle")
         title_col.addWidget(sample_lbl, 0, 0, 1, 2)
 
@@ -116,9 +123,8 @@ class HistoryDetailModal(QDialog):
             operator_lbl = add_header_line("Operator", operator, 2, 1)
             operator_lbl.setWordWrap(True)
 
-        status_raw = str(val.get("overall_status") or "in_progress").strip().lower()
-        status_badge = QLabel(status_raw.replace("_", " ").upper())
-        status_badge.setObjectName(self._badge_object_name(status_raw))
+        status_badge = QLabel(result.status_label)
+        status_badge.setObjectName(result.badge_name)
 
         h_layout.addLayout(title_col, stretch=1)
         h_layout.addWidget(status_badge, alignment=Qt.AlignmentFlag.AlignTop)
@@ -138,13 +144,10 @@ class HistoryDetailModal(QDialog):
         body.setContentsMargins(20, 14, 20, 14)
         body.setSpacing(14)
 
-        # ========================== Predicted & Validated Dosage Monolith Strip ==========================
-        pred_dose = _safe_float(rec.get("predicted_dosage"))
-        predicted_treatment = str(rec.get("predicted_treatment") or "—").upper().replace("_", " ")
-        final_dose = _safe_float(val.get("final_validated_dosage"))
-        raw_turb = _safe_float(raw_wq.get("turbidity"))
-        final_turb = get_trial_turbidity(final_trial)
-
+        # The selected prediction, final application and validated dose can differ.
+        predicted_treatment = str(rec.get("predicted_treatment") or "").strip().upper()
+        raw_turb = result.raw_ntu
+        final_turb = result.final_ntu
         reduction = (
             ((raw_turb - final_turb) / raw_turb) * 100.0
             if (raw_turb is not None and raw_turb > 0 and final_turb is not None)
@@ -157,38 +160,19 @@ class HistoryDetailModal(QDialog):
         kpi_layout.setContentsMargins(14, 12, 14, 12)
         kpi_layout.setSpacing(10)
 
-        self._add_kpi(
-            kpi_layout, 
-            "PREDICTED CHEMICAL", 
-            predicted_treatment
-        )
-        
-        self._add_kpi(
-            kpi_layout, 
-            "PREDICTED DOSE", 
-            f"{pred_dose:.2f} mg/L" if pred_dose is not None else "—"
-        )
-
-        self._add_kpi(
-            kpi_layout,
-            "VALIDATED DOSE",
-            f"{final_dose:.2f} mg/L" if final_dose is not None else "—",
-        )
-
-        self._add_kpi(
-            kpi_layout, 
-            "REDUCTION", 
-            f"{reduction:.1f}%" if reduction is not None else "—"
-        )
-
-        self._add_kpi(
-            kpi_layout, 
-            "TRIALS", 
-            f"{len(trials)} Trial(s)"
-        )
-        
+        self._add_kpi(kpi_layout, "SELECTED CHEMICAL", predicted_treatment.replace("_", " ") or "—")
+        self._add_kpi(kpi_layout, "PREDICTED DOSE", amount_text(result.predicted_dose))
+        self._add_kpi(kpi_layout, "FINAL APPLIED", amount_text(result.applied_dose))
+        self._add_kpi(kpi_layout, "VALIDATED DOSE", amount_text(result.validated_dose))
+        reduction_text = f"{reduction:.1f}%" if number_or_none(reduction) is not None else "—"
+        self._add_kpi(kpi_layout, "REDUCTION", reduction_text)
         body.addWidget(kpi_strip)
-        # =================================================================================================
+
+        if message := result.outcome_note:
+            note = QLabel(message)
+            note.setObjectName("OutcomeNote")
+            note.setWordWrap(True)
+            body.addWidget(note)
 
         # ======================= Raw vs. Post-Treatment Water Quality Grid =====================
         result_comparison_container = QFrame()
@@ -212,10 +196,10 @@ class HistoryDetailModal(QDialog):
             lbl.setObjectName("GridHeaderLabel")
             grid.addWidget(lbl, 0, c)
 
-        raw_ph = raw_wq.get("ph") if "ph" in raw_wq else raw_wq.get("pH")
-        final_ph = final_rwq.get("pH") if "pH" in final_rwq else final_rwq.get("ph")
+        raw_ph = raw_wq.get("ph", raw_wq.get("pH"))
+        final_ph = final_rwq.get("ph", final_rwq.get("pH"))
         param_rows = [
-            ("Turbidity", raw_wq.get("turbidity"), final_rwq.get("turbidity"), "NTU"),
+            ("Turbidity", raw_turb, final_turb, "NTU"),
             ("pH", raw_ph, final_ph, "—"),
             ("Conductivity", raw_wq.get("conductivity"), final_rwq.get("conductivity"), "µS/cm"),
             ("Temperature", raw_wq.get("temperature"), final_rwq.get("temperature"), "°C"),
@@ -223,17 +207,18 @@ class HistoryDetailModal(QDialog):
         ]
 
         for r_idx, (name, raw_v, fin_v, unit) in enumerate(param_rows, start=1):
-            raw_num = _safe_float(raw_v)
-            fin_num = _safe_float(fin_v)
+            raw_num = number_or_none(raw_v)
+            fin_num = number_or_none(fin_v)
 
             n_lbl = QLabel(name)
             n_lbl.setObjectName("GridCellBold")
-            r_lbl = QLabel(f"{raw_num:.2f}" if raw_num is not None else "—")
-            r_lbl.setObjectName("GridCellNormal")
             if unit == "NTU":
+                r_lbl = QLabel(format_turbidity(raw_num))
                 f_lbl = QLabel(format_turbidity(fin_num))
             else:
+                r_lbl = QLabel(f"{raw_num:.2f}" if raw_num is not None else "—")
                 f_lbl = QLabel(f"{fin_num:.2f}" if fin_num is not None else "—")
+            r_lbl.setObjectName("GridCellNormal")
             f_lbl.setObjectName("GridCellBold")
             u_lbl = QLabel(unit)
             u_lbl.setObjectName("GridCellMuted")
@@ -249,6 +234,19 @@ class HistoryDetailModal(QDialog):
         grid.setColumnStretch(3, 1)
 
         result_comparison_layout.addWidget(wq_card)
+        notes = []
+        if number_or_none(raw_wq.get("alkalinity")) is not None:
+            if record.get("alkalinity_source") == "estimated":
+                notes.append("Raw alkalinity was estimated.")
+            elif record.get("alkalinity_source") == "manual":
+                notes.append("Raw alkalinity was entered manually.")
+        if "alkalinity" in final_rwq and final_rwq["alkalinity"] is None:
+            notes.append("Treated alkalinity was not measured.")
+        if notes:
+            hint = QLabel(" ".join(notes))
+            hint.setWordWrap(True)
+            hint.setObjectName("GridCellMuted")
+            result_comparison_layout.addWidget(hint)
         body.addWidget(result_comparison_container)
         # =====================================================================================
 
@@ -259,7 +257,7 @@ class HistoryDetailModal(QDialog):
         trial_layout.setContentsMargins(0, 0, 0, 0)
         trial_layout.setSpacing(6)
 
-        trials_header = QLabel("VALIDATION TRIALS LOG")
+        trials_header = QLabel(f"VALIDATION TRIALS LOG ({len(trials)})")
         trials_header.setObjectName("ModalFieldLabel")
         trial_layout.addWidget(trials_header)
 
@@ -277,15 +275,10 @@ class HistoryDetailModal(QDialog):
 
                 t_status = get_trial_status(t)
                 t_turb = get_trial_turbidity(t)
-                t_dose = _safe_float(t.get("applied_dosage"))
-                t_vol = _safe_float(t.get("applied_volume"))
-
-                #
                 chemical = str(t.get("applied_chemical") or "").strip()
                 t_chem = escape(chemical.replace("_", " ") or "Not recorded")
-                
-                dose_str = f"{t_dose:.2f} mg/L" if t_dose is not None else "—"
-                vol_str = f"{t_vol:.2f} mL" if t_vol is not None else "—"
+                dose_str = amount_text(t.get("applied_dosage"))
+                vol_str = amount_text(t.get("applied_volume"), "mL")
                 turb_str = format_turbidity(t_turb, with_unit=True)
 
                 info_lbl = QLabel(
@@ -298,14 +291,21 @@ class HistoryDetailModal(QDialog):
                 info_lbl.setWordWrap(True)
 
                 t_badge = QLabel(t_status.upper())
-                t_badge.setObjectName(self._badge_object_name(t_status))
+                t_badge.setObjectName({
+                    "passed": "StatusBadgeValid",
+                    "failed": "StatusBadgeFailed",
+                }.get(t_status, "StatusBadgePending"))
 
                 t_layout.addWidget(info_lbl, stretch=1)
                 t_layout.addWidget(t_badge)
                 trial_layout.addWidget(t_card)
 
         body.addWidget(trial_container)
-        # ================================================
+
+        if record.get("prediction_mode") or any(
+            as_dict(record.get(role)) for role in ("main_prediction", "alternative_prediction")
+        ):
+            body.addWidget(self._build_prediction_card(record))
 
         # ==================== Settings Used — mirrors LabSettingsDisplay card layout ==============================
         settings_section = QFrame()
@@ -320,11 +320,26 @@ class HistoryDetailModal(QDialog):
 
         if analysis_cfg:
             settings_layout.addWidget(self._build_analysis_card(analysis_cfg))
-        settings_layout.addWidget(self._build_coagulation_card(coag_cfg))
-        settings_layout.addWidget(self._build_stock_solution_card(conc_cfg))
-
-        body.addWidget(settings_section)
+        if coag_cfg:
+            settings_layout.addWidget(self._build_coagulation_card(coag_cfg))
+        if conc_cfg:
+            settings_layout.addWidget(self._build_stock_solution_card(conc_cfg))
+        if analysis_cfg or coag_cfg or conc_cfg:
+            body.addWidget(settings_section)
         # ===================================================
+
+        # Give the chemical name more room than the numeric fields.
+        kpi_layout.setStretch(0, 2)
+
+        # Let wider fonts use another line inside the fixed-width dialog.
+        for label in body_widget.findChildren(QLabel):
+            if label.objectName() in {
+                "TodayEyebrow",
+                "DetailKpiValue",
+                "ModalFieldLabel",
+                "KpiCaption",
+            }:
+                label.setWordWrap(True)
 
         scroll.setWidget(body_widget)
         root.addWidget(scroll, stretch=1)
@@ -359,6 +374,45 @@ class HistoryDetailModal(QDialog):
         header.setObjectName("SectionTitle")
         layout.addWidget(header)
         return card, layout
+
+    def _build_prediction_card(self, record: dict) -> QFrame:
+        """Show the original ranking separately from the selected dosing target."""
+        card, layout = self._create_section_card("Prediction details")
+
+        def line(text: str) -> QLabel:
+            label = QLabel(text)
+            label.setTextFormat(Qt.TextFormat.PlainText)
+            label.setObjectName("GridCellNormal")
+            label.setWordWrap(True)
+            layout.addWidget(label)
+            return label
+
+        mode = {"standard": "Standard", "advance": "Advanced"}.get(str(record.get("prediction_mode")))
+        source = {"esp32": "ESP32", "manual": "Manual"}.get(str(record.get("input_source")))
+        volume = positive_amount(record.get("raw_sample_volume_ml"))
+        context = [mode, source, f"{volume:g} mL sample" if volume else None]
+        if any(context):
+            line("  ·  ".join(part for part in context if part))
+        if "analyzed_at" in record:
+            stamp = format_datetime(record["analyzed_at"])
+            analysis = line(f"Analyzed at: {stamp}")
+            if stamp != "Unavailable":
+                analysis.setToolTip("Philippine time (UTC+08:00)")
+
+        for role, caption in (("main_prediction", "Main"), ("alternative_prediction", "Alternative")):
+            candidate = as_dict(record.get(role))
+            if not candidate:
+                continue
+            name = str(candidate.get("predicted_treatment") or "—").strip()
+            chemical = "PACl" if name == "PACL" else name.replace("_", " ").capitalize()
+            dose = amount_text(candidate.get("predicted_dosage"))
+            tags = []
+            if candidate.get("treatment_supported") is False:
+                tags.append("Prediction only")
+            elif role == record.get("selected_for_validation"):
+                tags.append("Selected for treatment")
+            line("  ·  ".join([f"{caption}: {chemical}", dose, *tags]))
+        return card
 
     def _build_analysis_card(self, analysis: dict) -> QFrame:
         card, layout = self._create_section_card("Analysis Configuration")
@@ -415,8 +469,8 @@ class HistoryDetailModal(QDialog):
         layout.addWidget(seq_lbl)
 
         sequences = sorted(
-            coag.get("slow_mixing_configurations") or [],
-            key=lambda s: int(_safe_float(s.get("sequence_no")) or 0),
+            dict_rows(coag.get("slow_mixing_configurations")),
+            key=lambda s: number_or_none(s.get("sequence_no")) or 0,
         )
 
         if not sequences:
@@ -477,18 +531,18 @@ class HistoryDetailModal(QDialog):
         row.setSpacing(12)
 
         if "stock_solution_volume_l" in conc or "alum_mass_g" in conc:
-            vol_l = _safe_float(conc.get("stock_solution_volume_l"))
-            mass_g = _safe_float(conc.get("alum_mass_g"))
+            vol_l = positive_amount(conc.get("stock_solution_volume_l"))
+            mass_g = positive_amount(conc.get("alum_mass_g"))
             row.addWidget(
                 KpiMetricBox(
                     "Stock Solution Vol.",
-                    _display_val(conc.get("stock_solution_volume_l")),
+                    _display_val(vol_l),
                     "L",
                     large=True,
                 )
             )
             row.addWidget(
-                KpiMetricBox("Alum Mass", _display_val(conc.get("alum_mass_g")), "g", large=True)
+                KpiMetricBox("Alum Mass", _display_val(mass_g), "g", large=True)
             )
             try:
                 strength = format_amount(calculate_stock_concentration(vol_l, mass_g), compact=True)
@@ -517,20 +571,13 @@ class HistoryDetailModal(QDialog):
     # Helpers
     # ------------------------------------------------------------------
 
-    @staticmethod
-    def _badge_object_name(status: str) -> str:
-        if status in {"validated", "completed", "passed"}:
-            return "StatusBadgeValid"
-        if status in {"failed", "not_validated"}:
-            return "StatusBadgeFailed"
-        return "StatusBadgePending"
-
     def _add_kpi(self, parent_layout: QHBoxLayout, label: str, value: str) -> None:
         col = QVBoxLayout()
         col.setSpacing(2)
         lbl = QLabel(label)
         lbl.setObjectName("TodayEyebrow")
         val = QLabel(value)
+        val.setTextFormat(Qt.TextFormat.PlainText)
         val.setObjectName("DetailKpiValue")
         col.addWidget(lbl)
         col.addWidget(val)

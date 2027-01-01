@@ -1,23 +1,22 @@
 from pathlib import Path
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
-
 from app.mock_data.history_data import history_dashboard_data
+from app.ui.pages.history.components.history_detail_modal import HistoryDetailModal
 from app.ui.pages.history.components.history_filter_bar import HistoryFilterBar
 from app.ui.pages.history.components.history_table import HistoryTable
-from app.ui.pages.history.components.history_detail_modal import HistoryDetailModal
-
 from app.utils.datetime_utils import convert_to_manila_time
+from app.utils.history_utils import as_dict, dict_rows, matches_history_search
 from app.utils.treatment_utils import get_final_turbidity
-
 
 
 class HistoryPage(QFrame):
     def __init__(self, records: list[dict] | None = None):
         super().__init__()
         self.setObjectName("HistoryFrame")
-        self._records: list[dict] = list(records) if records is not None else list(history_dashboard_data)
+        self._records = dict_rows(history_dashboard_data if records is None else records)
 
         self._load_style()
         self._setup_ui()
@@ -77,7 +76,7 @@ class HistoryPage(QFrame):
         title = QLabel("Water Treatment Activities History")
         title.setObjectName("HeaderTitle")
 
-        subtitle = QLabel("Display, filter, or inspect completed water treatment validation records.")
+        subtitle = QLabel("Review saved treatment sessions, trial results and operator decisions.")
         subtitle.setObjectName("HeaderSubtitle")
 
         header.addWidget(eyebrow)
@@ -86,7 +85,7 @@ class HistoryPage(QFrame):
         return header
 
     def set_records(self, records: list[dict]) -> None:
-        self._records = list(records)
+        self._records = dict_rows(records)
         self._apply_filters()
 
     def _apply_filters(self) -> None:
@@ -99,31 +98,11 @@ class HistoryPage(QFrame):
         has_active_filter = bool(search or min_ntu is not None or max_ntu is not None or selected_date)
         self.reset_filters_btn.setVisible(has_active_filter)
 
-
-        # prepare the search input before the loop happens
-        search = state["search"].strip().lower()
-        status_aliases = {
-            "valid": "validated",
-            "validated": "validated",
-            "invalid": "not_validated",
-            "not valid": "not_validated",
-        }
-        search_status = status_aliases.get(search)
-
         filtered = []
         for item in self._records:
-            val = item.get("validation") or {}
-            trials = val.get("validation_trials", [])
-            sample_id = str(item.get("sample_ref_number") or "").lower()
-            status = str(val.get("overall_status") or "").lower()
-
-            # Search filter (Sample ID or Status)
-            if search:
-                if search_status:
-                    if status != search_status:
-                        continue
-                elif search not in sample_id and search not in status:
-                    continue
+            if not matches_history_search(item, search):
+                continue
+            val = as_dict(item.get("validation"))
 
             # Filter by the session's Philippine calendar date.
             if selected_date:
@@ -133,7 +112,7 @@ class HistoryPage(QFrame):
 
             # Final Turbidity (NTU) Range filter
             if min_ntu is not None or max_ntu is not None:
-                turb_val = get_final_turbidity(trials)
+                turb_val = get_final_turbidity(val.get("validation_trials"))
                 if turb_val is None:
                     continue
                 if min_ntu is not None and turb_val < min_ntu:
@@ -143,9 +122,12 @@ class HistoryPage(QFrame):
 
             filtered.append(item)
 
-        self.history_table.populate(filtered)
+        self.history_table.populate(filtered, filtering=has_active_filter)
         self.count_lbl.setText(f"Showing {len(filtered)} of {len(self._records)} entries")
 
     def _open_detail_modal(self, record: dict) -> None:
         modal = HistoryDetailModal(record, parent=self)
-        modal.exec()
+        try:
+            modal.exec()
+        finally:
+            modal.deleteLater()

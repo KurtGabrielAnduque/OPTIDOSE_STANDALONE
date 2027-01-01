@@ -8,11 +8,12 @@ from PySide6.QtWidgets import (
     QPushButton,
     QVBoxLayout,
 )
+
 from app.ui.pages.history.components.ntu_range_modal import NtuRangeModal
-from app.utils.treatment_utils import EXCEEDED_MINIMUM, TURBIDITY_LIMIT
 
 # LETS IMPORT THE SHARED DATE UTILITY
 from app.utils.datetime_utils import format_date, get_current_manila_date
+from app.utils.treatment_utils import EXCEEDED_MINIMUM, TURBIDITY_LIMIT
 
 
 class HistoryFilterBar(QFrame):
@@ -62,8 +63,10 @@ class HistoryFilterBar(QFrame):
         self.search_input = QLineEdit()
         self.search_input.setObjectName("HistorySearchInput")
         self.search_input.setFixedHeight(38)
-        self.search_input.setFixedWidth(280)
-        self.search_input.setPlaceholderText("Search Sample ID (e.g., SMPL-0001) or status...")
+        self.search_input.setMinimumWidth(72)
+        self.search_input.setMaximumWidth(280)
+        self.search_input.setPlaceholderText("Sample ID or status")
+        self.search_input.setToolTip("Search by sample ID, Validated or Not validated")
         self.search_input.setClearButtonEnabled(True)
         self.search_input.textChanged.connect(lambda _t: self.filters_changed.emit())
         layout.addWidget(self.search_input, stretch=1)
@@ -109,7 +112,10 @@ class HistoryFilterBar(QFrame):
     def _open_ntu_modal(self) -> None:
         modal = NtuRangeModal(self._min_ntu, self._max_ntu, parent=self)
         modal.range_applied.connect(self._on_ntu_range_applied)
-        modal.exec()
+        try:
+            modal.exec()
+        finally:
+            modal.deleteLater()
 
     def _on_ntu_range_applied(self, min_ntu: float | None, max_ntu: float | None) -> None:
         self._min_ntu = min_ntu

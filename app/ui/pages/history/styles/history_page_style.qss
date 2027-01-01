@@ -184,14 +184,12 @@ QLabel#StatusBadgeFailed {
     padding: 2px 8px;
     font-size: 9px;
     font-weight: 700;
-    padding-right: 14px;
-    padding-left: 14px;
 }
 
 QLabel#StatusBadgePending {
-    background-color: #FEF2F2;
-    color: #991B1B;
-    border: 1px solid #FECACA;
+    background-color: #F4F4F5;
+    color: #52525B;
+    border: 1px solid #D4D4D8;
     border-radius: 4px;
     padding: 2px 8px;
     font-size: 9px;
@@ -459,7 +457,25 @@ QLabel#RowFinalNtu {
     background-color: transparent;
     font-size: 11px;
     font-weight: 700;
+    color: #71717A;
+}
+
+QLabel#RowFinalNtu[outcome="passed"] {
     color: #065F46;
+}
+
+QLabel#RowFinalNtu[outcome="failed"],
+QLabel#OutcomeNote {
+    color: #991B1B;
+}
+
+QLabel#OutcomeNote {
+    font-size: 11px;
+    font-weight: 600;
+    background-color: #FEF2F2;
+    border: 1px solid #FECACA;
+    border-radius: 6px;
+    padding: 8px 12px;
 }
 
 QLabel#RowChevron {
