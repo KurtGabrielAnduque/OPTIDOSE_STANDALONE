@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 
 from app.ui.pages.dashboard.components.dashboard_charts import TurbidityTrendChart
 from app.utils.dashboard_computations import format_number, format_percent
+from app.utils.treatment_utils import TURBIDITY_LIMIT, format_turbidity
 
 
 class OperationsView(QWidget):
@@ -54,7 +55,7 @@ class OperationsView(QWidget):
         kpi_specs = [
             ("totalSessions", "TOTAL SESSIONS", "", "Recorded treatment runs"),
             ("averageAppliedDose", "AVG APPLIED DOSE", "mg/L", "Latest completed session of OPTIDOSE"),
-            ("turbidityComplianceRate", "PNSDW COMPLIANCE", "", "Results ≤ 5.00 NTU"),
+            ("turbidityComplianceRate", "PNSDW COMPLIANCE", "", f"Results ≤ {TURBIDITY_LIMIT:.2f} NTU"),
             ("averageTreatedTurbidity", "AVG FINAL TURBIDITY", "NTU", "Latest measured result"),
         ]
         for key, title, unit, desc in kpi_specs:
@@ -76,7 +77,9 @@ class OperationsView(QWidget):
 
         c_title = QLabel("Latest Treated Turbidity")
         c_title.setObjectName("CardTitle")
-        c_sub = QLabel("Hover or tap a point to inspect sample details. Red dots exceed 5.0 NTU.")
+        c_sub = QLabel(
+            f"Hover or tap a point to inspect sample details. Red dots exceed {TURBIDITY_LIMIT} NTU."
+        )
         c_sub.setObjectName("CardSubtitle")
 
         self.trend_chart = TurbidityTrendChart()
@@ -209,7 +212,7 @@ class OperationsView(QWidget):
         self._kpi_values["totalSessions"].setText(format_number(kpis["totalSessions"], 0))
         self._kpi_values["averageAppliedDose"].setText(format_number(kpis["averageAppliedDose"]))
         self._kpi_values["turbidityComplianceRate"].setText(format_percent(kpis["turbidityComplianceRate"]))
-        self._kpi_values["averageTreatedTurbidity"].setText(format_number(kpis["averageTreatedTurbidity"]))
+        self._kpi_values["averageTreatedTurbidity"].setText(format_turbidity(kpis["averageTreatedTurbidity"]))
 
         self.trend_chart.set_data(operations["trendChart"])
 

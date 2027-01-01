@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 from app.ui.pages.history.components.ntu_range_modal import NtuRangeModal
+from app.utils.treatment_utils import EXCEEDED_MINIMUM, TURBIDITY_LIMIT
 
 # LETS IMPORT THE SHARED DATE UTILITY
 from app.utils.datetime_utils import format_date, get_current_manila_date
@@ -118,9 +119,15 @@ class HistoryFilterBar(QFrame):
             self.ntu_range_btn.setText("NTU Range: All")
             self.ntu_range_btn.setObjectName("FilterTriggerBtn")
         else:
-            lo = f"{min_ntu:.1f}" if min_ntu is not None else "0"
-            hi = f"{max_ntu:.1f}" if max_ntu is not None else "∞"
-            self.ntu_range_btn.setText(f"NTU: {lo}–{hi}")
+            if min_ntu == EXCEEDED_MINIMUM:
+                text = f"> {TURBIDITY_LIMIT:.2f}"
+                if max_ntu is not None:
+                    text += f" to {max_ntu}"
+            else:
+                lo = str(min_ntu) if min_ntu is not None else "0"
+                hi = str(max_ntu) if max_ntu is not None else "∞"
+                text = f"{lo}–{hi}"
+            self.ntu_range_btn.setText(f"NTU: {text}")
             self.ntu_range_btn.setObjectName("FilterTriggerBtnActive")
 
         self.ntu_range_btn.style().unpolish(self.ntu_range_btn)

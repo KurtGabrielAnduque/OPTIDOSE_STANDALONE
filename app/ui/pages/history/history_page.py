@@ -8,7 +8,8 @@ from app.ui.pages.history.components.history_filter_bar import HistoryFilterBar
 from app.ui.pages.history.components.history_table import HistoryTable
 from app.ui.pages.history.components.history_detail_modal import HistoryDetailModal
 
-from app.utils.datetime_utils import convert_to_manila_time # import from  shared time utility
+from app.utils.datetime_utils import convert_to_manila_time
+from app.utils.treatment_utils import get_final_turbidity
 
 
 
@@ -111,7 +112,7 @@ class HistoryPage(QFrame):
 
         filtered = []
         for item in self._records:
-            val = item.get("validation", {})
+            val = item.get("validation") or {}
             trials = val.get("validation_trials", [])
             sample_id = str(item.get("sample_ref_number") or "").lower()
             status = str(val.get("overall_status") or "").lower()
@@ -132,14 +133,9 @@ class HistoryPage(QFrame):
 
             # Final Turbidity (NTU) Range filter
             if min_ntu is not None or max_ntu is not None:
-                if not trials:
+                turb_val = get_final_turbidity(trials)
+                if turb_val is None:
                     continue
-
-                latest_trial = max(trials, key = lambda trial: trial.get("trial_no",0) , default=None)
-                final_turb = latest_trial.get("resulting_water_quality", {}).get("turbidity")
-                if final_turb is None:
-                    continue
-                turb_val = float(final_turb)
                 if min_ntu is not None and turb_val < min_ntu:
                     continue
                 if max_ntu is not None and turb_val > max_ntu:

@@ -9,6 +9,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.utils.treatment_utils import TURBIDITY_LIMIT, format_turbidity, turbidity_status
+
+
 POST_PARAMS = [
     ("pH", "ph", "—"),
     ("Conductivity", "conductivity", "µS/cm"),
@@ -134,7 +137,7 @@ class TreatmentStageView(QStackedWidget):
         top_row = QHBoxLayout()
         hero_tag = QLabel("FINAL TURBIDITY")
         hero_tag.setObjectName("HeroTag")
-        self.criterion_badge = QLabel("PASSED ≤ 5 NTU")
+        self.criterion_badge = QLabel(f"PASSED ≤ {TURBIDITY_LIMIT:g} NTU")
         self.criterion_badge.setObjectName("BadgePassed")
         top_row.addWidget(hero_tag)
         top_row.addStretch()
@@ -218,7 +221,7 @@ class TreatmentStageView(QStackedWidget):
         self.applied_summary_lbl = QLabel("Trial 1 Applied: 28.00 mg/L (14.00 mL dispensed)")
         self.applied_summary_lbl.setObjectName("AppliedTrialText")
 
-        self.trial_outcome_lbl = QLabel("Target Standard: ≤ 5.00 NTU")
+        self.trial_outcome_lbl = QLabel(f"Target Standard: ≤ {TURBIDITY_LIMIT:.2f} NTU")
         self.trial_outcome_lbl.setObjectName("AppliedTrialSub")
 
         applied_layout.addWidget(self.applied_summary_lbl)
@@ -250,15 +253,14 @@ class TreatmentStageView(QStackedWidget):
         # extraction of clarified water
         if stage == "results" and trial:
             resulting_water_quality = trial.get("resulting_water_quality", {})
-            final_turb = resulting_water_quality["turbidity"] 
-            passed = trial["status"] == "passed"
-            ntu_text = f"{final_turb:.2f}"
-            if not passed and ntu_text == "5.00":
-                ntu_text = str(final_turb)
+            final_turb = resulting_water_quality["turbidity"]
+            passed = turbidity_status(final_turb) == "passed"
+            ntu_text = format_turbidity(final_turb)
 
             self.turbidity_hero.setObjectName("TurbidityHeroPassed" if passed else "TurbidityHeroFailed")
             self.criterion_badge.setObjectName("BadgePassed" if passed else "BadgeFailed")
-            self.criterion_badge.setText("PASSED ≤ 5 NTU" if passed else "FAILED > 5 NTU")
+            criterion = "PASSED ≤" if passed else "FAILED >"
+            self.criterion_badge.setText(f"{criterion} {TURBIDITY_LIMIT:g} NTU")
 
             for w in (self.turbidity_hero, self.criterion_badge):
                 w.style().unpolish(w)

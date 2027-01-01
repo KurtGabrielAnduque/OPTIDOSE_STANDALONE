@@ -1,4 +1,4 @@
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QLocale, Qt, Signal
 from PySide6.QtGui import QDoubleValidator
 from PySide6.QtWidgets import (
     QDialog,
@@ -9,6 +9,15 @@ from PySide6.QtWidgets import (
     QPushButton,
     QVBoxLayout,
 )
+
+from app.utils.treatment_utils import EXCEEDED_MINIMUM, TURBIDITY_LIMIT, turbidity_or_none
+
+
+def _input_text(value: float | None) -> str:
+    if value is None:
+        return ""
+    text = f"{value:.2f}"
+    return text if float(text) == value else str(value)
 
 
 class NtuRangeModal(QDialog):
@@ -60,17 +69,17 @@ class NtuRangeModal(QDialog):
         preset_row = QHBoxLayout()
         preset_row.setSpacing(8)
 
-        pass_preset = QPushButton("≤ 5.00 NTU (Passed)")
+        pass_preset = QPushButton(f"≤ {TURBIDITY_LIMIT:.2f} NTU (Passed)")
         pass_preset.setObjectName("PresetChipBtn")
         pass_preset.setFixedHeight(32)
         pass_preset.setCursor(Qt.CursorShape.PointingHandCursor)
-        pass_preset.clicked.connect(lambda: self._fill_inputs("0.00", "5.00"))
+        pass_preset.clicked.connect(lambda: self._fill_inputs(0.0, TURBIDITY_LIMIT))
 
-        fail_preset = QPushButton("> 5.00 NTU (Exceeded)")
+        fail_preset = QPushButton(f"> {TURBIDITY_LIMIT:.2f} NTU (Exceeded)")
         fail_preset.setObjectName("PresetChipBtn")
         fail_preset.setFixedHeight(32)
         fail_preset.setCursor(Qt.CursorShape.PointingHandCursor)
-        fail_preset.clicked.connect(lambda: self._fill_inputs("5.01", ""))
+        fail_preset.clicked.connect(lambda: self._fill_inputs(EXCEEDED_MINIMUM, None))
 
         preset_row.addWidget(pass_preset)
         preset_row.addWidget(fail_preset)
@@ -80,24 +89,26 @@ class NtuRangeModal(QDialog):
         inputs_row = QHBoxLayout()
         inputs_row.setSpacing(12)
 
-        validator = QDoubleValidator(0.0, 10000.0, 2)
+        validator = QDoubleValidator(0.0, 10000.0, -1, self)
+        validator.setLocale(QLocale.c())
+        validator.setNotation(QDoubleValidator.Notation.StandardNotation)
 
         min_col = QVBoxLayout()
         min_col.setSpacing(4)
-        min_lbl = QLabel("MIN TURBIDITY (NTU)")
-        min_lbl.setObjectName("ModalFieldLabel")
-        self.min_input = QLineEdit("" if current_min is None else f"{current_min:.2f}")
+        self.min_lbl = QLabel()
+        self.min_lbl.setObjectName("ModalFieldLabel")
+        self.min_input = QLineEdit()
         self.min_input.setObjectName("ModalNtuInput")
         self.min_input.setPlaceholderText("0.00")
         self.min_input.setValidator(validator)
-        min_col.addWidget(min_lbl)
+        min_col.addWidget(self.min_lbl)
         min_col.addWidget(self.min_input)
 
         max_col = QVBoxLayout()
         max_col.setSpacing(4)
         max_lbl = QLabel("MAX TURBIDITY (NTU)")
         max_lbl.setObjectName("ModalFieldLabel")
-        self.max_input = QLineEdit("" if current_max is None else f"{current_max:.2f}")
+        self.max_input = QLineEdit()
         self.max_input.setObjectName("ModalNtuInput")
         self.max_input.setPlaceholderText("Any")
         self.max_input.setValidator(validator)
@@ -139,10 +150,19 @@ class NtuRangeModal(QDialog):
         f_layout.addWidget(apply_btn)
         root.addWidget(footer)
 
-    def _fill_inputs(self, min_val: str, max_val: str) -> None:
+        self.min_input.textChanged.connect(lambda _text: self._set_exclusive(False))
+        self._fill_inputs(current_min, current_max)
+
+    def _set_exclusive(self, exclusive: bool) -> None:
+        self._exclusive = exclusive
+        self.min_lbl.setText("GREATER THAN (NTU)" if exclusive else "MIN TURBIDITY (NTU)")
+
+    def _fill_inputs(self, lower: float | None, upper: float | None) -> None:
         self.error_lbl.hide()
-        self.min_input.setText(min_val)
-        self.max_input.setText(max_val)
+        exclusive = lower == EXCEEDED_MINIMUM
+        self.min_input.setText(_input_text(TURBIDITY_LIMIT if exclusive else lower))
+        self.max_input.setText(_input_text(upper))
+        self._set_exclusive(exclusive)
 
     def _handle_clear(self) -> None:
         self.range_applied.emit(None, None)
@@ -152,8 +172,13 @@ class NtuRangeModal(QDialog):
         min_text = self.min_input.text().strip()
         max_text = self.max_input.text().strip()
 
-        min_val = float(min_text) if min_text else None
-        max_val = float(max_text) if max_text else None
+        min_val = EXCEEDED_MINIMUM if self._exclusive else turbidity_or_none(min_text)
+        max_val = turbidity_or_none(max_text)
+        for text, value in ((min_text, min_val), (max_text, max_val)):
+            if text and (value is None or value > 10000):
+                self.error_lbl.setText("Enter a value between 0 and 10000 NTU or leave it blank.")
+                self.error_lbl.show()
+                return
 
         if min_val is not None and max_val is not None and min_val > max_val:
             self.error_lbl.setText("Minimum NTU cannot be greater than Maximum NTU.")

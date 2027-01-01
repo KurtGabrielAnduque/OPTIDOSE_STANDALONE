@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.utils.dashboard_computations import format_number
+from app.utils.treatment_utils import format_turbidity
 
 WEEKLY_COLS = [
     ("Sample Ref", 11, Qt.AlignmentFlag.AlignCenter | Qt.AlignmentFlag.AlignVCenter),
@@ -167,7 +168,7 @@ class WeeklySessionSummaryView(QWidget):
             (row["startLabel"], "MiniCellMuted"),
             (format_number(row["rawNTU"]), "MiniCellLabel"),
             (f"{format_number(row['appliedDose'])} mg/L", "MiniCellLabel"),
-            (f"{format_number(row['treatedNTU'])} NTU", "MiniCellBold"),
+            (format_turbidity(row["treatedNTU"], with_unit=True), "MiniCellBold"),
             (format_number(row["trialCount"], 0), "MiniCellLabel"),
         ]
 

@@ -10,7 +10,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.utils.datetime_utils import format_datetime # import the shared date time utility
+from app.utils.datetime_utils import format_datetime
+from app.utils.treatment_utils import format_turbidity, get_final_turbidity
 
 # (Header Label, Stretch Weight, Horizontal Alignment)
 COLUMN_SPECS = [
@@ -52,7 +53,7 @@ class HistoryRowButton(QPushButton):
 
         raw_wq = self.record.get("raw_water_quality", {})
         rec = self.record.get("recommendation", {})
-        val = self.record.get("validation", {})
+        val = self.record.get("validation") or {}
         trials = val.get("validation_trials", [])
 
         sample_id = self.record.get("sample_ref_number", "--")
@@ -71,11 +72,9 @@ class HistoryRowButton(QPushButton):
             and float(final_dose) != float(pred_dose)
         )
 
-        final_ntu_str = "--"
-        if trials:
-            last_turb = trials[-1].get("resulting_water_quality", {}).get("turbidity")
-            if last_turb not in (None, ""):
-                final_ntu_str = f"{float(last_turb):.2f} NTU"
+        final_ntu_str = format_turbidity(
+            get_final_turbidity(trials), with_unit=True, fallback="--"
+        )
 
         status_raw = val.get("overall_status", "in_progress")
 

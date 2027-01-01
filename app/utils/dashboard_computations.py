@@ -9,7 +9,17 @@ from app.utils.datetime_utils import (
     get_current_manila_date,
 )
 
-TURBIDITY_LIMIT = 5.0
+# Re-export the previous names so existing imports continue to work.
+from app.utils.treatment_utils import (
+    TURBIDITY_LIMIT,
+    get_latest_completed_trial,
+    get_trial_number,
+    get_trial_status,
+    get_trial_turbidity,
+    normalize_trial_status,
+    number_or_none,
+    turbidity_status,
+)
 
 RAW_PARAMETERS = [
     {"key": "turbidity", "label": "Turbidity", "unit": "NTU"},
@@ -29,19 +39,6 @@ TURBIDITY_GROUPS = [
 # --------------------------------------------------
 # Number & formatting helpers
 # --------------------------------------------------
-
-def number_or_none(value) -> float | None:
-    if value is None or isinstance(value, bool):
-        return None
-    if isinstance(value, str) and value.strip() == "":
-        return None
-    try:
-        num = float(value)
-        return num if math.isfinite(num) else None
-    except (TypeError, ValueError):
-        return None
-
-
 def average(values: list[float | None]) -> float | None:
     valid = [v for v in values if v is not None and math.isfinite(v)]
     return (sum(valid) / len(valid)) if valid else None
@@ -109,14 +106,6 @@ def format_week_range(week_key: str) -> str:
 # Normalization & metric calculations
 # --------------------------------------------------
 
-def normalize_trial_status(value) -> str:
-    status = str(value or "").strip().lower()
-    if status in {"passed", "pass", "success", "successful"}:
-        return "passed"
-    if status in {"failed", "fail", "failure", "validation_failed"}:
-        return "failed"
-    return "pending"
-
 
 def normalize_sessions(data: list[dict] | None) -> list[dict]:
     if not isinstance(data, list):
@@ -132,30 +121,30 @@ def normalize_sessions(data: list[dict] | None) -> list[dict]:
         raw = item.get("raw_water_quality") or {}
         trial_data = validation.get("validation_trials") or []
 
+        if not isinstance(trial_data, (list, tuple)):
+            trial_data = []
+        latest_source = get_latest_completed_trial(trial_data)
+        latest_trial = None
         trials = []
-        for t_idx, trial in enumerate(trial_data):
-            if not isinstance(trial, dict):
+        for trial in trial_data:
+            number = get_trial_number(trial)
+            if number is None:
                 continue
-            result = trial.get("resulting_water_quality") or {}
-            status = normalize_trial_status(trial.get("status"))
-            trials.append(
-                {
-                    "trialNo": int(number_or_none(trial.get("trial_no")) or (t_idx + 1)),
-                    "appliedDose": number_or_none(trial.get("applied_dosage")),
-                    "treatedNTU": number_or_none(result.get("turbidity")),
-                    "status": status,
-                    "completed": status in {"passed", "failed"},
-                }
-            )
+            status = get_trial_status(trial)
+            normalized = {
+                "trialNo": number,
+                "appliedDose": number_or_none(trial.get("applied_dosage")),
+                "treatedNTU": get_trial_turbidity(trial),
+                "status": status,
+                "completed": status in {"passed", "failed"},
+            }
+            trials.append(normalized)
+            if trial is latest_source:
+                latest_trial = normalized
 
         trials.sort(key=lambda t: t["trialNo"])
-
         first_trial = next(
             (t for t in trials if t["trialNo"] == 1 and t["completed"]),
-            None,
-        )
-        latest_trial = next(
-            (t for t in reversed(trials) if t["completed"] and t["treatedNTU"] is not None),
             None,
         )
 
@@ -193,9 +182,10 @@ def _get_dose_offset(session: dict) -> float | None:
 
 
 def _get_turbidity_result(value: float | None) -> dict:
-    if value is None:
+    status = turbidity_status(value)
+    if status == "pending":
         return {"label": "Awaiting result", "tone": "pending"}
-    if value <= TURBIDITY_LIMIT:
+    if status == "passed":
         return {"label": "Passed", "tone": "pass"}
     return {"label": "Failed", "tone": "fail"}
 
@@ -234,7 +224,7 @@ def calculate_dashboard_metrics(
     # 1. Operations & Water Quality
     treated_values = [r["treatedNTU"] for r in rows if r["treatedNTU"] is not None]
     applied_doses = [r["appliedDose"] for r in rows if r["appliedDose"] is not None]
-    compliant_count = sum(1 for v in treated_values if v <= TURBIDITY_LIMIT)
+    compliant_count = sum(1 for v in treated_values if turbidity_status(v) == "passed")
 
     raw_conditions = []
     for param in RAW_PARAMETERS:

@@ -22,7 +22,7 @@ from app.mock_data.dosage_data import (
     RAW_SAMPLE_VOLUME_ML,
 )
 from app.mock_data.settings_payload import settings_payload
-from app.utils.dashboard_computations import TURBIDITY_LIMIT
+from app.utils.treatment_utils import get_latest_completed_trial, turbidity_status
 from app.utils.datetime_utils import parse_timestamp
 from app.utils.dosage_utils import calculate_dispense_volume, calculate_stock_concentration
 
@@ -287,7 +287,7 @@ def _build_trial(trial_id: int, trial_no: int, reading: _Trial, alum: dict) -> d
             "temperature": reading.temperature,
             "alkalinity": None,
         },
-        "status": "passed" if reading.turbidity <= TURBIDITY_LIMIT else "failed",
+        "status": turbidity_status(reading.turbidity),
     }
 
 
@@ -309,7 +309,9 @@ def _build_history_record(case: _Scenario, first_trial_id: int) -> dict:
         _build_trial(first_trial_id + number - 1, number, reading, alum)
         for number, reading in enumerate(case.trials, start=1)
     ]
-    last = trials[-1]
+    last = get_latest_completed_trial(trials)
+    if last is None or last["trial_no"] != len(trials):
+        raise ValueError(f"{ref} needs a valid final trial.")
     passed = last["status"] == "passed"
     if case.above_target_confirmed != (last["status"] == "failed"):
         raise ValueError(f"{ref} confirmation must match its final trial.")

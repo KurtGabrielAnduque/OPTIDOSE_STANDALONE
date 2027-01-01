@@ -17,6 +17,7 @@ from app.mock_data.dosage_data import (
 )
 from app.mock_data.settings_payload import settings_payload
 from app.utils.dosage_utils import calculate_dispense_volume
+from app.utils.treatment_utils import get_latest_completed_trial, turbidity_status
 
 
 # The standalone Prediction examples start from empty history. These fixed
@@ -107,7 +108,6 @@ def _trial(
     trial_id: int,
     trial_no: int,
     readings: dict,
-    status: str,
     adjusted_dose: float | None = None,
 ) -> dict:
     selected = session["recommendation"]
@@ -129,7 +129,7 @@ def _trial(
         "applied_dosage": dose,
         "applied_volume": volume,
         "resulting_water_quality": deepcopy(readings),
-        "status": status,
+        "status": turbidity_status(readings["turbidity"]),
     }
 
 
@@ -147,7 +147,9 @@ def _saved_example(
     record["prediction_id"] = record.pop("id")
     record["id"] = record_id
     record.pop("status")
-    last = trials[-1]
+    last = get_latest_completed_trial(trials)
+    if last is None or last["trial_no"] != len(trials):
+        raise ValueError("Check the final trial of this example.")
     passed = last["status"] == "passed"
     if above_target_confirmed != (last["status"] == "failed"):
         raise ValueError("Check the confirmation flag for this example's last trial.")
@@ -171,13 +173,12 @@ validation_result_data = [
         started_at="2026-12-21T01:45:00Z",
         finished_at="2026-12-21T02:45:00Z",
         trials=[
-            _trial(_standard, trial_id=35, trial_no=1, readings=_first_readings, status="failed"),
+            _trial(_standard, trial_id=35, trial_no=1, readings=_first_readings),
             _trial(
                 _standard,
                 trial_id=36,
                 trial_no=2,
                 readings=_retest_readings,
-                status="passed",
                 adjusted_dose=30.0,
             ),
         ],
@@ -189,7 +190,7 @@ validation_result_data = [
         started_at="2026-12-22T01:20:00Z",
         finished_at="2026-12-22T01:50:00Z",
         trials=[
-            _trial(_advanced, trial_id=37, trial_no=1, readings=_first_readings, status="failed"),
+            _trial(_advanced, trial_id=37, trial_no=1, readings=_first_readings),
         ],
         above_target_confirmed=True,
     ),

@@ -3,8 +3,8 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QToolTip, QWidget
 
+from app.utils.treatment_utils import TURBIDITY_LIMIT, format_turbidity
 from app.utils.dashboard_computations import (
-    TURBIDITY_LIMIT,
     format_measurement,
     format_signed_number,
 )
@@ -110,7 +110,7 @@ class _BaseLineChart(QWidget):
 
 
 class TurbidityTrendChart(_BaseLineChart):
-    """Latest Treated Turbidity trend with 5.0 NTU PNSDW limit reference line."""
+    """Latest Treated Turbidity trend with the treatment target reference line."""
 
     def __init__(self, parent=None):
         super().__init__(y_unit="NTU", empty_text="No treated turbidity results available.", parent=parent)
@@ -129,7 +129,7 @@ class TurbidityTrendChart(_BaseLineChart):
         plot = self._plot_rect()
         self._draw_grid_and_axes(painter, plot, y_max)
 
-        # 5.0 NTU Limit Reference Line
+        # Treatment target reference line
         limit_y = plot.bottom() - (TURBIDITY_LIMIT / y_max) * plot.height()
         limit_pen = QPen(QColor("#D97706"), 1.5, Qt.PenStyle.DashLine)
         painter.setPen(limit_pen)
@@ -140,7 +140,7 @@ class TurbidityTrendChart(_BaseLineChart):
         painter.drawText(
             QRectF(plot.right() - 88, limit_y - 16, 86, 14),
             Qt.AlignmentFlag.AlignRight,
-            "5.0 NTU limit",
+            f"{TURBIDITY_LIMIT} NTU limit",
         )
 
         # Trend line + points
@@ -179,7 +179,7 @@ class TurbidityTrendChart(_BaseLineChart):
         return (
             f"<b>{row['sampleId']}</b> ({row['startLabel']})<br>"
             f"Raw Turbidity: <b>{format_measurement(row['rawNTU'], 'NTU')}</b><br>"
-            f"Treated Turbidity: <b>{format_measurement(row['treatedNTU'], 'NTU')}</b><br>"
+            f"Treated Turbidity: <b>{format_turbidity(row['treatedNTU'], with_unit=True)}</b><br>"
             f"Applied Dose: <b>{format_measurement(row['appliedDose'], 'mg/L')}</b> "
             f"(Trial {row['latestTrialNo'] or '—'})"
         )

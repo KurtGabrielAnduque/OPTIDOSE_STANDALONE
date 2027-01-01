@@ -7,7 +7,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from app.mock_data.dosage_data import ALTERNATIVE, ALUM, MAIN, RAW_SAMPLE_VOLUME_ML
 from app.mock_services.mock_prediction_service import READING_LIMITS
 from app.mock_data.treatment_data import mock_assessment_readings
-from app.utils.dashboard_computations import TURBIDITY_LIMIT, number_or_none
+from app.utils.treatment_utils import get_latest_completed_trial, number_or_none, turbidity_status
 from app.utils.datetime_utils import (
     get_current_utc_timestamp,
     parse_timestamp,
@@ -137,7 +137,7 @@ def checked_trial(trial: dict) -> dict:
     result["resulting_water_quality"] = quality
     result["applied_dosage"] = dose
     result["applied_volume"] = volume
-    result["status"] = "passed" if quality["turbidity"] <= TURBIDITY_LIMIT else "failed"
+    result["status"] = turbidity_status(quality["turbidity"])
     return result
 
 
@@ -168,7 +168,10 @@ def build_result_payload(session: dict, *, above_target_confirmed: bool = False)
             raise ValueError("Check the trial sequence before saving.")
         trials[index - 1] = checked_trial(trial)
 
-    last = trials[-1]
+    # Read helpers must never make an incomplete live sequence eligible for saving.
+    last = get_latest_completed_trial(trials)
+    if last is None or last["trial_no"] != len(trials):
+        raise ValueError("Complete the final assessment before saving.")
     passed = last["status"] == "passed"
     if not passed and above_target_confirmed is not True:
         raise ValueError("Confirm the above-target result before saving.")

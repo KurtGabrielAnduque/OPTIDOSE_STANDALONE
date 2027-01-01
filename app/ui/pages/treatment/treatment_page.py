@@ -31,7 +31,7 @@ from app.ui.pages.treatment.components.dosage_adjustment_modal import DosageAdju
 from app.ui.pages.treatment.components.treatment_action_bar import TreatmentActionBar
 from app.ui.pages.treatment.components.treatment_stage_view import TreatmentStageView
 
-from app.utils.dashboard_computations import TURBIDITY_LIMIT # threshold checker
+from app.utils.treatment_utils import TURBIDITY_LIMIT, format_turbidity
 
 from app.utils.datetime_utils import ( # shared date time utilitty
     get_current_utc_timestamp,
@@ -152,7 +152,8 @@ class TreatmentPage(QFrame):
         title.setObjectName("HeaderTitle")
 
         subtitle = QLabel(
-            "Execute automated jar-test coagulation and verify post-treatment turbidity (≤ 5.00 NTU)."
+            "Execute automated jar-test coagulation and verify post-treatment turbidity "
+            f"(≤ {TURBIDITY_LIMIT:.2f} NTU)."
         )
         subtitle.setObjectName("HeaderSubtitle")
 
@@ -463,7 +464,8 @@ class TreatmentPage(QFrame):
         choice = QMessageBox.warning(
             self,
             "Turbidity above target",
-            f"Trial {self._trial_no} measured {ntu} NTU. The target is ≤ {TURBIDITY_LIMIT:g} NTU.\n\n"
+            f"Trial {self._trial_no} measured {format_turbidity(ntu, with_unit=True)}. "
+            f"The target is ≤ {TURBIDITY_LIMIT:g} NTU.\n\n"
             "Finish and save this session as Not Validated? "
             "No dosage will be marked as validated. Choose Cancel to continue testing.",
             buttons.Save | buttons.Cancel,
@@ -480,14 +482,14 @@ class TreatmentPage(QFrame):
             validation["session_started_at"] is None
             or len(trials) != self._trial_no
             or not trials
-            or trials[-1] != self._latest_trial
+            or trials[-1] != self._latest_trial  # Reject a stale result in the active session.
         ):
             return
 
         # Guard against a second click even while the confirmation dialog is open.
         self._saving = True
         try:
-            last = checked_trial(trials[-1])
+            last = checked_trial(self._latest_trial)
             above_target = last["status"] == "failed"
             if above_target and not self._confirm_above_target(
                 last["resulting_water_quality"]["turbidity"]

@@ -21,17 +21,14 @@ from app.utils.datetime_utils import format_datetime, format_session_duration # 
 
 from app.ui.pages.settings.components.kpi_metric_box import KpiMetricBox
 from app.utils.dosage_utils import calculate_stock_concentration, format_amount
-
-
-def _safe_float(value) -> float | None:
-    if value is None or isinstance(value, bool):
-        return None
-    if isinstance(value, str) and value.strip() == "":
-        return None
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        return None
+from app.utils.treatment_utils import (
+    format_turbidity,
+    get_latest_completed_trial,
+    get_trial_number,
+    get_trial_status,
+    get_trial_turbidity,
+    number_or_none as _safe_float,
+)
 
 
 def _display_val(value):
@@ -60,12 +57,15 @@ class HistoryDetailModal(QDialog):
         coag_cfg = proc.get("coagulation_config") or {}
         conc_cfg = rec.get("concentration_configuration") or {}
 
-        # Sort once by trial_no so SQL return order cannot affect final_trial or log sequence
+        # Keep pending trials in the log, but use a completed measurement for the grid.
+        source = val.get("validation_trials")
+        if not isinstance(source, (list, tuple)):
+            source = []
         trials = sorted(
-            val.get("validation_trials") or [],
-            key=lambda t: int(_safe_float(t.get("trial_no")) or 0),
+            (trial for trial in source if isinstance(trial, dict)),
+            key=lambda trial: get_trial_number(trial) or 0,
         )
-        final_trial = trials[-1] if trials else None
+        final_trial = get_latest_completed_trial(trials)
         final_rwq = (final_trial.get("resulting_water_quality") or {}) if final_trial else {}
 
         # 1. ======================= Header ===================
@@ -143,7 +143,7 @@ class HistoryDetailModal(QDialog):
         predicted_treatment = str(rec.get("predicted_treatment") or "—").upper().replace("_", " ")
         final_dose = _safe_float(val.get("final_validated_dosage"))
         raw_turb = _safe_float(raw_wq.get("turbidity"))
-        final_turb = _safe_float(final_rwq.get("turbidity"))
+        final_turb = get_trial_turbidity(final_trial)
 
         reduction = (
             ((raw_turb - final_turb) / raw_turb) * 100.0
@@ -230,7 +230,10 @@ class HistoryDetailModal(QDialog):
             n_lbl.setObjectName("GridCellBold")
             r_lbl = QLabel(f"{raw_num:.2f}" if raw_num is not None else "—")
             r_lbl.setObjectName("GridCellNormal")
-            f_lbl = QLabel(f"{fin_num:.2f}" if fin_num is not None else "—")
+            if unit == "NTU":
+                f_lbl = QLabel(format_turbidity(fin_num))
+            else:
+                f_lbl = QLabel(f"{fin_num:.2f}" if fin_num is not None else "—")
             f_lbl.setObjectName("GridCellBold")
             u_lbl = QLabel(unit)
             u_lbl.setObjectName("GridCellMuted")
@@ -272,9 +275,8 @@ class HistoryDetailModal(QDialog):
                 t_layout.setContentsMargins(12, 8, 12, 8)
                 t_layout.setSpacing(10)
 
-                t_rwq = t.get("resulting_water_quality") or {}
-                t_status = str(t.get("status") or "pending").strip().lower()
-                t_turb = _safe_float(t_rwq.get("turbidity"))
+                t_status = get_trial_status(t)
+                t_turb = get_trial_turbidity(t)
                 t_dose = _safe_float(t.get("applied_dosage"))
                 t_vol = _safe_float(t.get("applied_volume"))
 
@@ -284,10 +286,10 @@ class HistoryDetailModal(QDialog):
                 
                 dose_str = f"{t_dose:.2f} mg/L" if t_dose is not None else "—"
                 vol_str = f"{t_vol:.2f} mL" if t_vol is not None else "—"
-                turb_str = f"{t_turb:.2f} NTU" if t_turb is not None else "—"
+                turb_str = format_turbidity(t_turb, with_unit=True)
 
                 info_lbl = QLabel(
-                    f"<b>Trial {t.get('trial_no', '?')}</b>  ·  "
+                    f"<b>Trial {get_trial_number(t) or '?'}</b>  ·  "
                     f"Chem: <b>{t_chem}</b>  ·  "
                     f"Applied: <b>{dose_str}</b> ({vol_str})  →  "
                     f"Result: <b>{turb_str}</b>"
