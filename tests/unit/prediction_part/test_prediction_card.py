@@ -17,6 +17,7 @@ from app.mock_data.dosage_data import (
     dosage_recommendation_payload,
 )
 from app.mock_data.settings_payload import create_settings_payload, settings_payload
+from app.mock_data.treatment_data import app_prediction_examples
 from app.ui.main_window import MainWindow
 from app.ui.pages.dosage_recommendation.dosage_recommendation_page import (
     DosageRecommendationPage,
@@ -339,20 +340,20 @@ class TreatmentHandoffTests(QtCase):
     def test_navigation_toggle_and_validation_preserve_service_counter(self):
         service = self.window.prediction_service
         self.assertIs(service, self.page.prediction_service)
-        manual = advanced_dosage_recommendation_payload["raw_water_quality"]
+        manual = app_prediction_examples[1]["raw_water_quality"]
         self.page._handle_advance_model_submit(manual)
-        self.assertEqual(self.page._current_data["sample_ref_number"], "SMPL-0001")
+        self.assertEqual(self.page._current_data["sample_ref_number"], "SMPL-0021")
         self.page.prediction_panel.alt_btn.click()
         self.page.action_bar.validate_btn.click()
-        self.assertEqual(self.treatment._validation_data["sample_ref_number"], "SMPL-0001")
+        self.assertEqual(self.treatment._validation_data["sample_ref_number"], "SMPL-0021")
         self.window._navigate_to(self.window.settings)
         self.window._navigate_to(self.page)
         self.page._handle_advance_model_submit(manual)
         self.assertIs(self.window.prediction_service, service)
-        self.assertEqual(self.page._current_data["sample_ref_number"], "SMPL-0002")
+        self.assertEqual(self.page._current_data["sample_ref_number"], "SMPL-0022")
 
     def test_main_alum_handoff(self):
-        self.page.show_prediction(dosage_recommendation_payload)
+        self.page.show_prediction(app_prediction_examples[0])
         self.page.action_bar.validate_btn.click()
         self.assertIs(self.window.pages.currentWidget(), self.treatment)
         self.assertEqual(
@@ -362,18 +363,18 @@ class TreatmentHandoffTests(QtCase):
         self.assertEqual(self.treatment._current_volume, 14)
 
     def test_alternative_handoff_preserves_both_predictions(self):
-        self.page.show_prediction(advanced_dosage_recommendation_payload)
+        self.page.show_prediction(app_prediction_examples[1])
         self.page.prediction_panel.alt_btn.click()
         self.page.action_bar.validate_btn.click()
         data = self.treatment._validation_data
         self.assertIs(self.window.pages.currentWidget(), self.treatment)
         self.assertEqual(data["selected_for_validation"], "alternative_prediction")
         self.assertEqual(
-            data["main_prediction"], advanced_dosage_recommendation_payload["main_prediction"]
+            data["main_prediction"], app_prediction_examples[1]["main_prediction"]
         )
         self.assertEqual(
             data["alternative_prediction"],
-            advanced_dosage_recommendation_payload["alternative_prediction"],
+            app_prediction_examples[1]["alternative_prediction"],
         )
         self.assertEqual(data["raw_water_quality"]["flow_rate"], 800)
         self.assertEqual(self.treatment._current_dosage, 32)
@@ -387,13 +388,13 @@ class TreatmentHandoffTests(QtCase):
 
     def test_direct_pacl_or_missing_selection_never_opens_treatment(self):
         for key in ("main_prediction", None):
-            data = dict(advanced_dosage_recommendation_payload, selected_for_validation=key)
+            data = dict(app_prediction_examples[1], selected_for_validation=key)
             self.window._handle_validate_dosage(data)
             self.assertIsNone(self.treatment._validation_data)
             self.assertIs(self.window.pages.currentWidget(), self.page)
 
     def test_pacl_volume_cannot_replace_the_selected_alum_target(self):
-        manual = advanced_dosage_recommendation_payload["raw_water_quality"]
+        manual = app_prediction_examples[1]["raw_water_quality"]
         self.window.prediction_service.pacl_stock_mg_per_ml = 3
         self.page._handle_advance_model_submit(manual)
         result = deepcopy(self.page._current_data)
@@ -417,7 +418,7 @@ class TreatmentHandoffTests(QtCase):
         service._timer.start(0)
         settle()
         self.page._handle_advance_model_submit(
-            advanced_dosage_recommendation_payload["raw_water_quality"]
+            app_prediction_examples[1]["raw_water_quality"]
         )
         self.page.prediction_panel.alt_btn.click()
         self.assertEqual(self.page.prediction_panel.volume_val_lbl.text(), "8.00 mL")
@@ -426,7 +427,7 @@ class TreatmentHandoffTests(QtCase):
         self.assertEqual(self.treatment._alum_mass_g, 4)
 
     def test_small_and_default_windows_keep_five_cards_and_warning_visible(self):
-        self.page.show_prediction(advanced_dosage_recommendation_payload)
+        self.page.show_prediction(app_prediction_examples[1])
         for size in [(800, 500), (1024, 600)]:
             self.window.resize(*size)
             settle()

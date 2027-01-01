@@ -345,7 +345,7 @@ class TreatmentSavingTests(unittest.TestCase):
         self.assess(4)
         self.save()
         self.commit()
-        other = dict(self.sample, analysis_request_id="request-2", sample_ref_number="SMPL-0002")
+        other = deepcopy(final_data_for_prediction_page[1])
         self.page.load_validation_data(other)
         self.assertIsNone(self.val["session_started_at"])
         self.assertIsNone(self.val["finished_session_at"])
@@ -354,7 +354,7 @@ class TreatmentSavingTests(unittest.TestCase):
         self.save(FINISH + timedelta(minutes=4))
         self.commit()
         records = self.service.list_records()
-        self.assertEqual([r["sample_ref_number"] for r in records], ["SMPL-0001", "SMPL-0002"])
+        self.assertEqual([r["sample_ref_number"] for r in records], ["SMPL-0021", "SMPL-0022"])
         self.assertEqual([r["id"] for r in records], [1, 2])
 
     def test_main_window_alternative_refreshes_history_and_dashboard_on_success_only(self):

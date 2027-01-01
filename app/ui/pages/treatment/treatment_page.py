@@ -295,8 +295,7 @@ class TreatmentPage(QFrame):
             # A saved session stays read-only.
             return True
 
-        if self.treatment_service.has_saved_request(request_id):
-            raise ValueError("This analysis was already saved. Open History to review it.")
+        self.treatment_service.require_unsaved_sample(candidate)
 
         if self.has_unfinished_session():
             if self.action_bar.current_stage not in ("coagulation_complete", "results", "retest_idle"):

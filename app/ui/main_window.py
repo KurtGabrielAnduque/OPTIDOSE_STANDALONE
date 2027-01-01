@@ -33,13 +33,16 @@ class MainWindow(QMainWindow):
         main_layout.setSpacing(14)
 
         # Setup all pages
-        self.dashboard = DashBoardPage()
-        self.treatment = TreatmentPage(records = history_dashboard_data)
-        self.history = HistoryPage()
+        records = history_dashboard_data
+        self.dashboard = DashBoardPage(data=records)
+        self.treatment = TreatmentPage(records=records)
+        self.history = HistoryPage(records=records)
         self.treatment.validation_session_saved.connect(self._refresh_treatment_records)
         self.settings = SettingsPage(active_settings=settings_payload)
         self.prediction_service = MockPredictionService(
-            self.settings.settings_service.get_active_configuration, parent=self
+            self.settings.settings_service.get_active_configuration,
+            parent=self,
+            existing_records=records,
         )
         self.dosage_recommendation = DosageRecommendationPage(
             prediction_service=self.prediction_service

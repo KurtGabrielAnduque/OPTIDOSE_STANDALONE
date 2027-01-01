@@ -12,13 +12,13 @@ from PySide6.QtCore import QCoreApplication, QEvent, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from app.mock_data.dosage_data import (
-    ALTERNATIVE,
-    advanced_dosage_recommendation_payload,
-    dosage_recommendation_payload,
-)
+from app.mock_data.dosage_data import ALTERNATIVE
 from app.mock_data.settings_payload import create_settings_payload
-from app.mock_data.treatment_data import final_data_for_prediction_page, mock_assessment_readings
+from app.mock_data.treatment_data import (
+    app_prediction_examples,
+    final_data_for_prediction_page,
+    mock_assessment_readings,
+)
 from app.ui.main_window import MainWindow
 
 START = datetime(2026, 12, 31, 8, tzinfo=UTC)
@@ -51,8 +51,7 @@ class TreatmentSessionHandoffTests(unittest.TestCase):
         self.choose = self.enterContext(
             patch.object(self.w, "_choose_treatment_session", return_value="cancel")
         )
-        self.first = deepcopy(dosage_recommendation_payload)
-        self.second = deepcopy(advanced_dosage_recommendation_payload)
+        self.first, self.second = deepcopy(app_prediction_examples)
 
     def dispose(self):
         self.w.close()
@@ -142,7 +141,7 @@ class TreatmentSessionHandoffTests(unittest.TestCase):
         self.choose.assert_not_called()
         self.assertEqual(len(self.val["validation_trials"]), 1)
         self.assertEqual(self.val["validation_trials"][0]["applied_dosage"], 28)
-        self.assertEqual(self.t.sample_pill.text(), "SMPL-0001")
+        self.assertEqual(self.t.sample_pill.text(), "SMPL-0021")
 
     def test_waiting_for_collection_jar_is_already_an_unfinished_session(self):
         self.start()
@@ -150,7 +149,7 @@ class TreatmentSessionHandoffTests(unittest.TestCase):
         self.bar.chamber_switch.setChecked(True)
         self.choose.return_value = "resume"
         self.offer(self.second)
-        self.choose.assert_called_once_with("SMPL-0001", "SMPL-0002", 0)
+        self.choose.assert_called_once_with("SMPL-0021", "SMPL-0022", 0)
         self.assertIs(self.w.pages.currentWidget(), self.t)
         self.assertEqual(self.bar.current_stage, "coagulation_complete")
         self.assertTrue(self.bar.is_sample_secured())
@@ -200,7 +199,7 @@ class TreatmentSessionHandoffTests(unittest.TestCase):
         records = self.service.list_records()
         self.choose.return_value = "discard"
         self.offer(self.second)
-        self.choose.assert_called_once_with("SMPL-0001", "SMPL-0002", 1)
+        self.choose.assert_called_once_with("SMPL-0021", "SMPL-0022", 1)
         self.assertEqual(old, before)
         self.assertEqual(self.saved, [])
         self.assertEqual(self.service.list_records(), records)
@@ -211,7 +210,7 @@ class TreatmentSessionHandoffTests(unittest.TestCase):
         self.assertFalse(self.bar.is_sample_secured())
         self.assertIsNone(self.t._latest_trial)
         self.assertEqual(self.t.trial_pill.text(), "TRIAL 1")
-        self.assertEqual(self.t.sample_pill.text(), "SMPL-0002")
+        self.assertEqual(self.t.sample_pill.text(), "SMPL-0022")
         self.assertEqual((self.t._current_dosage, self.t._current_volume), (32, 16))
         self.assertEqual(self.val["validation_trials"], [])
         self.assertIsNone(self.val["session_started_at"])
@@ -228,7 +227,7 @@ class TreatmentSessionHandoffTests(unittest.TestCase):
         self.assess()
         same_label = dict(self.first, analysis_request_id="different-request")
         self.offer(same_label)
-        self.choose.assert_called_once_with("SMPL-0001", "SMPL-0001", 1)
+        self.choose.assert_called_once_with("SMPL-0021", "SMPL-0021", 1)
         self.assertEqual(
             self.t._validation_data["analysis_request_id"], self.first["analysis_request_id"]
         )
@@ -329,11 +328,11 @@ class TreatmentSessionHandoffTests(unittest.TestCase):
         self.assertTrue(self.service._timer.isActive())
         self.choose.assert_not_called()
         self.fire(self.service._timer)
-        self.assertEqual(self.saved[0]["sample_ref_number"], "SMPL-0001")
+        self.assertEqual(self.saved[0]["sample_ref_number"], "SMPL-0021")
         self.assertEqual(self.bar.current_stage, "finished")
         self.assertFalse(self.t.has_unfinished_session())
         self.p.action_bar.validate_btn.click()
-        self.assertEqual(self.t.sample_pill.text(), "SMPL-0002")
+        self.assertEqual(self.t.sample_pill.text(), "SMPL-0022")
         self.assertEqual(self.bar.current_stage, "idle")
         self.choose.assert_not_called()
 
@@ -365,7 +364,7 @@ class TreatmentSessionHandoffTests(unittest.TestCase):
         self.w._navigate_to(self.p)
         self.p.action_bar.validate_btn.click()
         self.assertIs(self.w.pages.currentWidget(), self.t)
-        self.assertEqual(self.t.sample_pill.text(), "SMPL-0002")
+        self.assertEqual(self.t.sample_pill.text(), "SMPL-0022")
         self.assertEqual(self.w.history._records[-1], self.saved[0])
         self.assertEqual(self.w.dashboard._data[-1], self.saved[0])
         self.choose.assert_called_once()
@@ -432,8 +431,8 @@ class TreatmentSessionHandoffTests(unittest.TestCase):
         default, escape, title, detail = observed[0]
         self.assertEqual(default.replace("&", ""), "Resume session")
         self.assertEqual(escape, BUTTONS.Cancel)
-        self.assertIn("SMPL-0001", title)
-        self.assertIn("SMPL-0002", detail)
+        self.assertIn("SMPL-0021", title)
+        self.assertIn("SMPL-0022", detail)
         self.assertIn("1 unsaved trial", detail)
 
     def test_enter_in_the_actual_dialog_resumes_the_current_result(self):
@@ -459,7 +458,7 @@ class TreatmentSessionHandoffTests(unittest.TestCase):
         self.assess()
         self.interact("discard")
         self.assertIs(self.w.pages.currentWidget(), self.t)
-        self.assertEqual(self.t.sample_pill.text(), "SMPL-0002")
+        self.assertEqual(self.t.sample_pill.text(), "SMPL-0022")
         self.assertFalse(self.t.has_unfinished_session())
         self.assertEqual(self.saved, [])
 

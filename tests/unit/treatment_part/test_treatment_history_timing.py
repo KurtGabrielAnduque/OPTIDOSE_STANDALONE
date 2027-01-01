@@ -211,8 +211,8 @@ class HistoryTimingTests(unittest.TestCase):
         self.addCleanup(service.deleteLater)
         records = []
         service.session_saved.connect(records.append)
-        for ntu in (5.0, 9.0):
-            session = deepcopy(initial_validation_data[0])
+        for sample, ntu in zip(initial_validation_data, (5.0, 9.0), strict=True):
+            session = deepcopy(sample)
             session["validation"].update(
                 session_started_at=START,
                 finished_session_at=None,
@@ -220,8 +220,8 @@ class HistoryTimingTests(unittest.TestCase):
                     {
                         "trial_no": 1,
                         "applied_chemical": ALUM,
-                        "applied_dosage": 28,
-                        "applied_volume": 14,
+                        "applied_dosage": sample["recommendation"]["predicted_dosage"],
+                        "applied_volume": sample["recommendation"]["volume_to_dispense"],
                         "resulting_water_quality": {"turbidity": ntu},
                     }
                 ],

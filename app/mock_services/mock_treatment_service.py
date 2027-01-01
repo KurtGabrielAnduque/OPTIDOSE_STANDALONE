@@ -16,14 +16,19 @@ from app.utils.datetime_utils import (
 )
 
 
+def _analysis_identity(data: dict) -> tuple[str, str]:
+    for key in ("analysis_request_id", "sample_ref_number"):
+        value = data.get(key)
+        if not isinstance(value, str) or not value.strip() or value != value.strip():
+            raise ValueError("Check the analysis request ID and sample reference.")
+    return data["analysis_request_id"], data["sample_ref_number"]
+
+
 def prepare_treatment_session(prediction: dict, *, procedure=None) -> dict:
     """Check the new input without changing the open session or starting a clock."""
     if not isinstance(prediction, dict) or prediction.get("status") != "prediction_complete":
         raise ValueError("A completed prediction is required.")
-    for key in ("analysis_request_id", "sample_ref_number"):
-        value = prediction.get(key)
-        if not isinstance(value, str) or not value.strip() or value != value.strip():
-            raise ValueError("Check the analysis request ID and sample reference.")
+    _analysis_identity(prediction)
     require_analysis_time(prediction.get("analyzed_at"))
 
     incoming = prediction.get("validation")
@@ -221,12 +226,24 @@ class MockTreatmentService(QObject):
     def has_saved_request(self, request_id: str) -> bool:
         return any(row.get("analysis_request_id") == request_id for row in self._records)
 
+    def require_unsaved_sample(self, sample: dict) -> None:
+        """Reject a duplicate before replacing an open session or scheduling a save."""
+        request_id, sample_ref = _analysis_identity(sample)
+        if self.has_saved_request(request_id):
+            raise ValueError("This analysis was already saved. Open History to review it.")
+        if any(
+            str(row.get("sample_ref_number") or "").strip().upper() == sample_ref.upper()
+            for row in self._records
+        ):
+            raise ValueError("This sample reference is already in History. Run a new prediction.")
+
     def list_records(self) -> list[dict]:
         return deepcopy(self._records)
 
     def save_session(self, session: dict, *, above_target_confirmed: bool = False) -> None:
         if self._pending is not None:
             raise ValueError("A session is already being saved.")
+        self.require_unsaved_sample(session)
         self._pending = build_result_payload(session, above_target_confirmed=above_target_confirmed)
         self._timer.start()
 
@@ -240,7 +257,7 @@ class MockTreatmentService(QObject):
             self.save_failed.emit("The mock save failed. Your trials are intact. Please retry.")
             return
 
-        # Prediction and the existing History examples can share a sample reference.
+        # Allocate storage IDs independently. Keep the original prediction and sample IDs.
         record["id"] = max((r["id"] for r in self._records), default=0) + 1
         val = record["validation"]
         val["id"] = max((r["validation"]["id"] for r in self._records), default=0) + 1

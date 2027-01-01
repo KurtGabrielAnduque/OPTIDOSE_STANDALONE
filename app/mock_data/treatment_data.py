@@ -2,10 +2,11 @@
 
 Index 0 follows Standard analysis through a successful retest.
 Index 1 follows Advanced analysis through a confirmed above-target save.
-The three lists are independent snapshots of the same two examples.
+The lists are independent snapshots of the same two examples.
 """
 
 from copy import deepcopy
+from uuid import NAMESPACE_URL, uuid5
 
 from app.mock_data.dosage_data import (
     ALTERNATIVE,
@@ -16,6 +17,37 @@ from app.mock_data.dosage_data import (
 )
 from app.mock_data.settings_payload import settings_payload
 from app.utils.dosage_utils import calculate_dispense_volume
+
+
+# The standalone Prediction examples start from empty history. These fixed
+# expectations describe the next two results in the app with 20 saved sessions.
+# They never initialize or advance any live service counter.
+def _app_prediction(
+    source: dict, *, ref: str, prediction_id: int, alum_id: int, pacl_id: int, analyzed_at: str
+) -> dict:
+    sample = deepcopy(source)
+    sample.update(
+        id=prediction_id,
+        sample_ref_number=ref,
+        analysis_request_id=str(uuid5(NAMESPACE_URL, f"urn:optidose:mock-treatment:{ref}")),
+        analyzed_at=analyzed_at,
+    )
+    for role in (MAIN, ALTERNATIVE):
+        choice = sample[role]
+        choice["id"] = alum_id if choice["predicted_treatment"] == ALUM else pacl_id
+    return sample
+
+
+app_prediction_examples = [
+    _app_prediction(
+        dosage_recommendation_payload, ref="SMPL-0021", prediction_id=1021,
+        alum_id=2041, pacl_id=2042, analyzed_at="2026-12-21T01:00:00Z",
+    ),
+    _app_prediction(
+        advanced_dosage_recommendation_payload, ref="SMPL-0022", prediction_id=1022,
+        alum_id=2043, pacl_id=2044, analyzed_at="2026-12-22T01:05:00Z",
+    ),
+]
 
 
 # A. Inputs after the operator selects an eligible prediction in MainWindow.
@@ -29,13 +61,10 @@ def _treatment_input(prediction: dict, role: str) -> dict:
     return sample
 
 
-# Preserve the original September analysis and 45-minute gap in the Standard example.
-# This date belongs only to the Treatment example. Keep the Prediction fixture intact.
 final_data_for_prediction_page = [
-    _treatment_input(dosage_recommendation_payload, MAIN),
-    _treatment_input(advanced_dosage_recommendation_payload, ALTERNATIVE),
+    _treatment_input(app_prediction_examples[0], MAIN),
+    _treatment_input(app_prediction_examples[1], ALTERNATIVE),
 ]
-final_data_for_prediction_page[0]["analyzed_at"] = "2026-09-17T01:00:00Z"
 
 
 # B. Snapshot the same Settings fields MainWindow supplies to Treatment.
@@ -139,8 +168,8 @@ validation_result_data = [
     _saved_example(
         _standard,
         record_id=21,
-        started_at="2026-09-17T01:45:00Z",
-        finished_at="2026-09-17T02:45:00Z",
+        started_at="2026-12-21T01:45:00Z",
+        finished_at="2026-12-21T02:45:00Z",
         trials=[
             _trial(_standard, trial_id=35, trial_no=1, readings=_first_readings, status="failed"),
             _trial(
@@ -157,8 +186,8 @@ validation_result_data = [
     _saved_example(
         _advanced,
         record_id=22,
-        started_at="2026-12-01T01:20:00Z",
-        finished_at="2026-12-01T01:50:00Z",
+        started_at="2026-12-22T01:20:00Z",
+        finished_at="2026-12-22T01:50:00Z",
         trials=[
             _trial(_advanced, trial_id=37, trial_no=1, readings=_first_readings, status="failed"),
         ],

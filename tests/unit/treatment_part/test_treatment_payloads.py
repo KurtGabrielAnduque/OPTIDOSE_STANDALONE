@@ -16,13 +16,12 @@ from app.mock_data.dosage_data import (
     ALUM,
     MAIN,
     PACL,
-    advanced_dosage_recommendation_payload,
-    dosage_recommendation_payload,
     manual_prediction_input,
 )
 from app.mock_data.history_data import history_dashboard_data
 from app.mock_data.settings_payload import settings_payload
 from app.mock_data.treatment_data import (
+    app_prediction_examples,
     final_data_for_prediction_page,
     initial_validation_data,
     validation_result_data,
@@ -33,7 +32,7 @@ from app.utils.dashboard_computations import calculate_dashboard_metrics
 from app.utils.datetime_utils import format_session_duration, parse_timestamp
 from app.utils.dosage_utils import calculate_dispense_volume
 
-SOURCES = (dosage_recommendation_payload, advanced_dosage_recommendation_payload)
+SOURCES = app_prediction_examples
 STAGES = (final_data_for_prediction_page, initial_validation_data, validation_result_data)
 CLOCK = "app.utils.datetime_utils._now_utc"
 
@@ -52,8 +51,6 @@ class TreatmentPayloadTests(unittest.TestCase):
             self.assertNotIn("recommendation", source)
             self.assertNotIn("validation", sample)
             expected = deepcopy(source)
-            if index == 0:
-                expected["analyzed_at"] = "2026-09-17T01:00:00Z"
             expected.update(selected_for_validation=role, recommendation=source[role])
             self.assertEqual(sample, expected)
             self.assertIsNot(sample["recommendation"], sample[role])
@@ -64,7 +61,7 @@ class TreatmentPayloadTests(unittest.TestCase):
         sample = final_data_for_prediction_page[0]
         self.assertEqual(sample["input_source"], "esp32")
         self.assertEqual(
-            sample["analysis_config"], dosage_recommendation_payload["analysis_config"]
+            sample["analysis_config"], settings_payload["analysis_config"]
         )
         self.assertEqual(sample["alkalinity_source"], "estimated")
         self.assertIsNone(sample["raw_water_quality"]["flow_rate"])

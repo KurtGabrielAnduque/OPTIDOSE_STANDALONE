@@ -123,11 +123,11 @@ class AdjustmentTests(TestCase):
         self.assertEqual(win.treatment._current_dosage, 36)
         self.assertEqual(win.treatment._current_volume, 18)
         self.assertEqual(win.treatment._validation_data, baseline)
-        self.assertEqual(baseline["sample_ref_number"], "SMPL-0001")
+        self.assertEqual(baseline["sample_ref_number"], "SMPL-0021")
         self.assertEqual(baseline["selected_for_validation"], ALTERNATIVE)
         self.assertEqual(baseline[ALTERNATIVE]["predicted_dosage"], 32)
         page._handle_advance_model_submit(manual_prediction_input)
-        self.assertEqual(page._current_data["sample_ref_number"], "SMPL-0002")
+        self.assertEqual(page._current_data["sample_ref_number"], "SMPL-0022")
 
     def test_history_shows_canonical_chemical_and_shared_concentration(self):
         record = deepcopy(history_dashboard_data[0])
@@ -182,7 +182,7 @@ class AdjustmentTests(TestCase):
             fire(treatment._extraction_timer)
             fire(treatment._assess_timer)
             self.assertEqual(treatment._latest_trial["trial_no"], trial)
-            self.assertEqual(treatment._validation_data["sample_ref_number"], "SMPL-0001")
+            self.assertEqual(treatment._validation_data["sample_ref_number"], "SMPL-0021")
             
         self.assertEqual(len(treatment._validation_data["validation"]["validation_trials"]), 3)
 

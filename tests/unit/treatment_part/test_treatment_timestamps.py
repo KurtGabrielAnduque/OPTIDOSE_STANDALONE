@@ -32,13 +32,13 @@ class TreatmentTimestampTests(unittest.TestCase):
         for stage, sample in self.stages.items():
             with self.subTest(stage=stage):
                 self.assertEqual(sample["sample_ref_number"], self.prediction["sample_ref_number"])
-                self.assertEqual(sample.get("analyzed_at"), "2026-09-17T01:00:00Z")
+                self.assertEqual(sample.get("analyzed_at"), "2026-12-21T01:00:00Z")
                 self.assertNotIn("analyzed_at", sample.get("validation", {}))
 
     def test_prediction_analysis_displays_the_original_manila_time(self):
         stamp = self.prediction["analyzed_at"]
-        self.assertEqual(parse_timestamp(stamp), datetime(2026, 9, 17, 1, tzinfo=UTC))
-        self.assertEqual(format_datetime(stamp), "2026-09-17 09:00:00")
+        self.assertEqual(parse_timestamp(stamp), datetime(2026, 12, 21, 1, tzinfo=UTC))
+        self.assertEqual(format_datetime(stamp), "2026-12-21 09:00:00")
         self.assertNotIn("session_started_at", self.prediction)
         self.assertNotIn("session_started_at", self.prediction.get("validation", {}))
 
@@ -51,12 +51,12 @@ class TreatmentTimestampTests(unittest.TestCase):
 
     def test_completed_session_start_restores_the_original_manila_time(self):
         stamp = self.result["validation"]["session_started_at"]
-        self.assertEqual(stamp, "2026-09-17T01:45:00Z")
-        self.assertEqual(parse_timestamp(stamp), datetime(2026, 9, 17, 1, 45, tzinfo=UTC))
-        self.assertEqual(format_datetime(stamp), "2026-09-17 09:45:00")
+        self.assertEqual(stamp, "2026-12-21T01:45:00Z")
+        self.assertEqual(parse_timestamp(stamp), datetime(2026, 12, 21, 1, 45, tzinfo=UTC))
+        self.assertEqual(format_datetime(stamp), "2026-12-21 09:45:00")
 
     def test_example_keeps_the_original_45_minute_gap(self):
-        # This is specific to SMPL-0001, not a sample validity limit.
+        # This is specific to SMPL-0021, not a sample validity limit.
         analyzed = parse_timestamp(self.result.get("analyzed_at"))
         started = parse_timestamp(self.result["validation"].get("session_started_at"))
         self.assertIsNotNone(analyzed)
@@ -97,7 +97,7 @@ class TreatmentTimestampTests(unittest.TestCase):
             self.assertEqual(coag["settling_duration"], 960)
 
     def test_analyzed_at_alone_does_not_assign_a_reporting_week(self):
-        metrics = calculate_dashboard_metrics([deepcopy(self.initial)], selected_week="2026-09-14")
+        metrics = calculate_dashboard_metrics([deepcopy(self.initial)], selected_week="2026-12-21")
         self.assertEqual(metrics["weekly"]["undatedCount"], 1)
         self.assertEqual(metrics["weekly"]["rows"], [])
         self.assertIsNone(metrics["operations"]["trendChart"][0]["weekKey"])
@@ -105,13 +105,13 @@ class TreatmentTimestampTests(unittest.TestCase):
     def test_dashboard_dates_the_result_by_session_start_and_preserves_utc(self):
         sample = deepcopy(self.result)
         original = deepcopy(sample)
-        weekly = calculate_dashboard_metrics([sample], selected_week="2026-09-14")["weekly"]
+        weekly = calculate_dashboard_metrics([sample], selected_week="2026-12-21")["weekly"]
         self.assertEqual(weekly["sessionCount"], 1)
         self.assertEqual(weekly["undatedCount"], 0)
         row = weekly["rows"][0]
         self.assertEqual(row["sampleId"], self.result["sample_ref_number"])
-        self.assertEqual(row["startLabel"], "2026-09-17 09:45:00")
-        self.assertEqual(row["weekKey"], "2026-09-14")
+        self.assertEqual(row["startLabel"], "2026-12-21 09:45:00")
+        self.assertEqual(row["weekKey"], "2026-12-21")
         self.assertEqual(row["trialCount"], 2)
         self.assertEqual(sample, original)
 

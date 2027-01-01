@@ -1,9 +1,9 @@
 """In-memory prediction workflow for the UI. No model, database or ESP32 calls."""
 
 from copy import deepcopy
-
 from itertools import count
 from math import isclose, isfinite
+from re import fullmatch
 from uuid import uuid4
 
 from PySide6.QtCore import QObject, QTimer, Signal, Slot
@@ -61,6 +61,35 @@ def _candidate(chemical, dose, strength, stock=None):
     }
 
 
+def _next_identifiers(records):
+    """Read the three independent sequences once, including legacy recommendations."""
+    sample = prediction = candidate = 0
+    for record in records or ():
+        if not isinstance(record, dict):
+            continue
+        ref = record.get("sample_ref_number")
+        if isinstance(ref, str):
+            match = fullmatch(r"SMPL-([0-9]{4,})", ref.strip().upper())
+            if match:
+                try:
+                    sample = max(sample, int(match.group(1)))
+                except ValueError:
+                    # Ignore invalid legacy values beyond Python's integer string limit.
+                    pass
+
+        # The saved record's own id belongs to History, not Prediction.
+        prediction_id = record.get("prediction_id")
+        if type(prediction_id) is int:
+            prediction = max(prediction, prediction_id)
+
+        for key in (MAIN, ALTERNATIVE, "recommendation"):
+            choice = record.get(key)
+            if isinstance(choice, dict) and type(choice.get("id")) is int:
+                candidate = max(candidate, choice["id"])
+
+    return sample + 1, prediction + 1, candidate + 1
+
+
 class MockPredictionService(QObject):
     """One instance per application session. Only completed predictions take an ID."""
 
@@ -71,11 +100,22 @@ class MockPredictionService(QObject):
     validation_prepared = Signal(dict)
     validation_failed = Signal(str)
 
-    def __init__(self,get_settings, parent=None, *, delay_ms=2000, pacl_stock_mg_per_ml = examples.MOCK_PACL_STOCK_MG_PER_ML, ):
+    def __init__(
+        self,
+        get_settings,
+        parent=None,
+        *,
+        delay_ms=2000,
+        pacl_stock_mg_per_ml=examples.MOCK_PACL_STOCK_MG_PER_ML,
+        existing_records=(),
+    ):
         super().__init__(parent)
         self._get_settings = get_settings
         self.pacl_stock_mg_per_ml = pacl_stock_mg_per_ml
-        self._sample_ids = count(1)
+        sample, prediction, candidate = _next_identifiers(existing_records)
+        self._sample_ids = count(sample)
+        self._prediction_ids = count(prediction)
+        self._candidate_ids = count(candidate)
         self._pending = None
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
@@ -194,11 +234,13 @@ class MockPredictionService(QObject):
         request_id = str(uuid4())
         analyzed_at = get_current_utc_timestamp()
 
-        # Commit the number only after all input checks and both calculations succeed.
+        # One allocation per completed analysis. Ranking does not affect chemical IDs.
         number = next(self._sample_ids)
-        alum["id"], pacl["id"] = 2 * number - 1, 2 * number
+        prediction_id = next(self._prediction_ids)
+        alum["id"] = next(self._candidate_ids)
+        pacl["id"] = next(self._candidate_ids)
         return {
-            "id": number,
+            "id": prediction_id,
             "analysis_request_id": request_id,
             "sample_ref_number": f"SMPL-{number:04d}",
             "settings_id": settings["id"],
