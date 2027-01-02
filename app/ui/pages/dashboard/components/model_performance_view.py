@@ -2,27 +2,26 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
-    QHBoxLayout,
     QLabel,
+    QScrollArea,
+    QScroller,
     QVBoxLayout,
     QWidget,
-    QScroller,
-    QScrollArea
 )
 
 from app.ui.pages.dashboard.components.dashboard_charts import DoseComparisonChart
+from app.ui.pages.dashboard.components.dashboard_kpis import DashboardKpis
 from app.utils.dashboard_computations import (
     TURBIDITY_GROUPS,
+    format_dose,
     format_number,
     format_percent,
-    format_signed_number,
 )
 
 
 class ModelPerformanceView(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._kpi_values: dict[str, QLabel] = {}
         self._group_cells: dict[str, tuple[QLabel, QLabel, QLabel, QLabel]] = {}
         self._setup_ui()
 
@@ -36,7 +35,7 @@ class ModelPerformanceView(QWidget):
         scroll_area = QScrollArea()
         scroll_area.setWidgetResizable(True) # let child object become resizable
         scroll_area.setFrameShape(QFrame.Shape.NoFrame) # remove the default frame created in scroll area
-        scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff) # disable the scroll bar
+        scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
 
         QScroller.grabGesture(scroll_area.viewport(), QScroller.ScrollerGestureType.LeftMouseButtonGesture)
 
@@ -48,19 +47,13 @@ class ModelPerformanceView(QWidget):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(10)
 
-        # 1. Top 3 KPI Cards
-        kpi_row = QHBoxLayout()
-        kpi_row.setSpacing(8)
-
-        kpi_specs = [
-            ("firstTrialPassRate", "FIRST-TRIAL PASS RATE", "", "Success rate of OPTIDOSE Mahine Learning \nmodel in finding optimal dose"),
-            ("averageDoseDifference", "AVG DOSE DIFFERENCE", "mg/L", "Mean |actual − predicted|"),
-            ("averageTrialsPerSession", "AVG TRIALS / SESSION", "trials", "Model trial + retest trials"),
-        ]
-        for key, title, unit, desc in kpi_specs:
-            kpi_row.addWidget(self._build_kpi_card(key, title, unit, desc), stretch=1)
-
-        root.addLayout(kpi_row)
+        self.kpis = DashboardKpis(scroll_area.viewport(), [
+            ("firstTrialPassRate", "FIRST-TRIAL PASS RATE", ""),
+            ("averageDoseDifference", "AVG ABS. DOSE DIFFERENCE", "mg/L"),
+            ("averageTrialsPerSession", "AVG TRIALS / SESSION", "trials"),
+        ])
+        self._kpi_values = self.kpis.values
+        root.addLayout(self.kpis)
 
         # 2. Split Content: Dose Comparison Chart (Left) + Turbidity Bucket Table (Right)
         split = QVBoxLayout()
@@ -74,7 +67,8 @@ class ModelPerformanceView(QWidget):
 
         c_title = QLabel("Predicted vs. Validated Dose")
         c_title.setObjectName("CardTitle")
-        c_sub = QLabel("Gaps in the green line indicate unvalidated sessions.")
+        c_sub = QLabel("The dashed line shows the selected prediction. Gaps in green mean no validated dose.")
+        c_sub.setWordWrap(True)
         c_sub.setObjectName("CardSubtitle")
 
         self.dose_chart = DoseComparisonChart()
@@ -94,13 +88,15 @@ class ModelPerformanceView(QWidget):
 
         b_title = QLabel("Performance by Raw Turbidity")
         b_title.setObjectName("CardTitle")
-        b_sub = QLabel("Outcomes segmented by raw water turbidity range")
+        b_sub = QLabel("First-trial results count only tests of the selected chemical at its predicted dose.")
+        b_sub.setWordWrap(True)
         b_sub.setObjectName("CardSubtitle")
         b_layout.addWidget(b_title)
         b_layout.addWidget(b_sub)
 
         grid = QGridLayout()
-        grid.setSpacing(8)
+        grid.setVerticalSpacing(8)
+        grid.setHorizontalSpacing(4)
 
         # Apply column stretch to the outer grid
         grid.setColumnStretch(0, 2)
@@ -110,10 +106,11 @@ class ModelPerformanceView(QWidget):
         grid.setColumnStretch(4, 1)
 
 
-        headers = ["Turbidity Range", "Runs", "1st Pass", "Extra Trials", "Dose Offset"]
+        headers = ["Raw NTU", "Sessions", "1st pass", "Avg retests", "Avg offset"]
         for c_idx, h_text in enumerate(headers):
             lbl = QLabel(h_text)
             lbl.setObjectName("MiniTableHeader")
+            lbl.setWordWrap(True)
             if c_idx > 0:
                 lbl.setAlignment(Qt.AlignmentFlag.AlignRight)
             grid.addWidget(lbl, 0, c_idx)
@@ -138,6 +135,8 @@ class ModelPerformanceView(QWidget):
             g_label = group["label"]
             name_lbl = QLabel(g_label)
             name_lbl.setObjectName("MiniCellBold")
+            name_lbl.setTextFormat(Qt.TextFormat.PlainText)
+            name_lbl.setWordWrap(True)
 
             runs_lbl = QLabel("0")
             runs_lbl.setObjectName("MiniCellLabel")
@@ -165,18 +164,14 @@ class ModelPerformanceView(QWidget):
             grid.addWidget(row_container, r_idx, 0, 1, 5)
 
         b_layout.addLayout(grid)
-        b_layout.addStretch()
-
         note_lbl = QLabel(
-                        "Dose offset represents the difference between the validated (actual) "
-                        "dosage and the model-predicted dosage.\n"
-                        "Dose offset = validated dose − predicted dose "
-                        "(+ indicates a higher actual dose; − indicates a lower actual dose)."
-                    )
-        
+            "Offset = validated dose − selected prediction (mg/L). "
+            "The table keeps the sign. The card averages absolute differences."
+        )
         note_lbl.setObjectName("CardSubtitle")
         note_lbl.setWordWrap(True)
         b_layout.addWidget(note_lbl)
+        b_layout.addStretch()
 
 
         split.addWidget(bucket_card, stretch=1)
@@ -187,44 +182,26 @@ class ModelPerformanceView(QWidget):
         outer_layout.addWidget(scroll_area)
 
 
-    def _build_kpi_card(self, key: str, title: str, unit: str, desc: str) -> QFrame:
-        card = QFrame()
-        card.setObjectName("KpiStatCard")
-        layout = QVBoxLayout(card)
-        layout.setContentsMargins(12, 10, 12, 10)
-        layout.setSpacing(2)
-
-        t_lbl = QLabel(title)
-        t_lbl.setObjectName("KpiEyebrow")
-
-        val_row = QHBoxLayout()
-        val_row.setSpacing(4)
-        v_lbl = QLabel("—")
-        v_lbl.setObjectName("KpiBigValue")
-        self._kpi_values[key] = v_lbl
-        val_row.addWidget(v_lbl)
-
-        if unit:
-            u_lbl = QLabel(unit)
-            u_lbl.setObjectName("KpiUnitText")
-            u_lbl.setAlignment(Qt.AlignmentFlag.AlignBottom)
-            val_row.addWidget(u_lbl)
-        val_row.addStretch()
-
-        d_lbl = QLabel(desc)
-        d_lbl.setObjectName("KpiFootDesc")
-
-        layout.addWidget(t_lbl)
-        layout.addLayout(val_row)
-        layout.addWidget(d_lbl)
-        return card
-
     def update_metrics(self, model: dict) -> None:
         kpis = model["kpis"]
         self._kpi_values["firstTrialPassRate"].setText(format_percent(kpis["firstTrialPassRate"]))
-        self._kpi_values["averageDoseDifference"].setText(format_number(kpis["averageDoseDifference"]))
+        self._kpi_values["averageDoseDifference"].setText(format_dose(kpis["averageDoseDifference"]))
         self._kpi_values["averageTrialsPerSession"].setText(format_number(kpis["averageTrialsPerSession"]))
 
+        counts = model["counts"]
+        captions = self.kpis.captions
+        captions["firstTrialPassRate"].setText(
+            f"{counts['firstPassed']} of {counts['tested']} passed on the selected dose"
+            if counts["tested"] else "No matching first trials"
+        )
+        captions["averageDoseDifference"].setText(
+            f"{counts['pairs']} validated pairs" if counts["pairs"] != 1 else "1 validated pair"
+        )
+        captions["averageTrialsPerSession"].setText(
+            f"{counts['trials']} completed {'trial' if counts['trials'] == 1 else 'trials'} "
+            f"in {counts['trialSessions']} {'session' if counts['trialSessions'] == 1 else 'sessions'}"
+        )
+        self.kpis.reflow()
         self.dose_chart.set_data(model["doseChart"])
 
         for group in model["turbidityGroups"]:
@@ -235,4 +212,7 @@ class ModelPerformanceView(QWidget):
             runs_lbl.setText(format_number(group["sessionCount"], 0))
             pass_lbl.setText(format_percent(group["firstTrialPassRate"]))
             extra_lbl.setText(format_number(group["averageAdditionalTrials"]))
-            offset_lbl.setText(format_signed_number(group["averageDoseOffset"]))
+            offset_lbl.setText(format_dose(group["averageDoseOffset"], signed=True))
+            pass_lbl.setToolTip(f"Matching first trials: {group['testedCount']}")
+            extra_lbl.setToolTip(f"Sessions with completed trials: {group['trialSessionCount']}")
+            offset_lbl.setToolTip(f"Validated dose pairs: {group['pairCount']}")

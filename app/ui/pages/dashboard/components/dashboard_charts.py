@@ -1,13 +1,13 @@
 import math
+from html import escape
+
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QToolTip, QWidget
 
+from app.utils.dashboard_computations import format_dose
+from app.utils.history_utils import amount_text
 from app.utils.treatment_utils import TURBIDITY_LIMIT, format_turbidity
-from app.utils.dashboard_computations import (
-    format_measurement,
-    format_signed_number,
-)
 
 
 class _BaseLineChart(QWidget):
@@ -22,12 +22,15 @@ class _BaseLineChart(QWidget):
         self.setMinimumHeight(195)
 
     def set_data(self, rows: list[dict]) -> None:
+        if self._hovered_idx is not None:
+            QToolTip.hideText()
+        self._point_coords.clear()
         self._rows = list(rows)
         self._hovered_idx = None
         self.update()
 
     def _plot_rect(self) -> QRectF:
-        return QRectF(46, 22, max(40, self.width() - 64), max(40, self.height() - 52))
+        return QRectF(46, 22, max(40, self.width() - 78), max(40, self.height() - 52))
 
     def _draw_grid_and_axes(self, painter: QPainter, plot: QRectF, y_max: float) -> None:
         grid_pen = QPen(QColor("#E4E4E7"), 1, Qt.PenStyle.DashLine)
@@ -58,10 +61,11 @@ class _BaseLineChart(QWidget):
         n = len(self._rows)
         if n == 0:
             return
-        step = max(1, math.ceil(n / 6))
-        for idx, row in enumerate(self._rows):
-            if idx % step != 0 and idx != n - 1:
-                continue
+        # Always show both endpoints without crowding the final two sample labels.
+        slots = min(n, 6, max(2, int(plot.width() / 65) + 1))
+        for slot in range(slots):
+            idx = round(slot * (n - 1) / max(1, slots - 1))
+            row = self._rows[idx]
             x = self._x_for_index(idx, n, plot)
             painter.setPen(QColor("#71717A"))
             painter.drawText(
@@ -76,7 +80,15 @@ class _BaseLineChart(QWidget):
             return plot.center().x()
         return plot.left() + (idx / (count - 1)) * plot.width()
 
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._show_nearest_point(event)
+        super().mousePressEvent(event)
+
     def mouseMoveEvent(self, event) -> None:
+        self._show_nearest_point(event)
+
+    def _show_nearest_point(self, event) -> None:
         if not self._point_coords:
             return
         pos = event.position()
@@ -125,7 +137,8 @@ class TurbidityTrendChart(_BaseLineChart):
             painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self._empty_text)
             return
 
-        y_max = max(max(values) * 1.15, TURBIDITY_LIMIT * 1.4, 10.0)
+        # Four evenly spaced integer ticks keep the labels at their true heights.
+        y_max = 4 * math.ceil(max(max(values) * 1.15, TURBIDITY_LIMIT * 1.4, 10.0) / 4)
         plot = self._plot_rect()
         self._draw_grid_and_axes(painter, plot, y_max)
 
@@ -177,11 +190,12 @@ class TurbidityTrendChart(_BaseLineChart):
 
     def _format_tooltip(self, row: dict) -> str:
         return (
-            f"<b>{row['sampleId']}</b> ({row['startLabel']})<br>"
-            f"Raw Turbidity: <b>{format_measurement(row['rawNTU'], 'NTU')}</b><br>"
-            f"Treated Turbidity: <b>{format_turbidity(row['treatedNTU'], with_unit=True)}</b><br>"
-            f"Applied Dose: <b>{format_measurement(row['appliedDose'], 'mg/L')}</b> "
-            f"(Trial {row['latestTrialNo'] or '—'})"
+            f"<b>{escape(row['sampleId'])}</b> ({row['startLabel']})<br>"
+            f"Raw turbidity: <b>{format_turbidity(row['rawNTU'], with_unit=True)}</b><br>"
+            f"Final turbidity: <b>{format_turbidity(row['treatedNTU'], with_unit=True)}</b><br>"
+            f"Final applied dose: <b>{amount_text(row['appliedDose'])}</b> "
+            f"(Trial {row['latestTrialNo'] or '—'})<br>"
+            f"Session: <b>{row['statusLabel']}</b>"
         )
 
 
@@ -206,7 +220,7 @@ class DoseComparisonChart(_BaseLineChart):
             painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self._empty_text)
             return
 
-        y_max = max(max(all_doses) * 1.18, 10.0)
+        y_max = 4 * math.ceil(max(max(all_doses) * 1.18, 10.0) / 4)
         plot = self._plot_rect()
         self._draw_grid_and_axes(painter, plot, y_max)
 
@@ -275,6 +289,8 @@ class DoseComparisonChart(_BaseLineChart):
                 val_path.lineTo(pt)
 
         painter.setPen(QPen(QColor("#059669"), 2.2))
+        # The previous series left a solid brush behind. Stroke each open segment only.
+        painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawPath(val_path)
         for pt in val_pts:
             painter.setPen(QPen(QColor("#FFFFFF"), 1.5))
@@ -283,10 +299,12 @@ class DoseComparisonChart(_BaseLineChart):
 
     def _format_tooltip(self, row: dict) -> str:
         offset = row.get("doseOffset")
-        offset_str = "—" if offset is None else f"{format_signed_number(offset)} mg/L"
+        offset_str = "—" if offset is None else f"{format_dose(offset, signed=True)} mg/L"
         return (
-            f"<b>{row['sampleId']}</b><br>"
-            f"Predicted Dose: <b>{format_measurement(row['predictedDose'], 'mg/L')}</b><br>"
-            f"Validated Dose: <b>{format_measurement(row['validatedDose'], 'mg/L')}</b><br>"
-            f"Dose Offset: <b>{offset_str}</b>"
+            f"<b>{escape(row['sampleId'])}</b> ({row['startLabel']})<br>"
+            f"Selected prediction: <b>{amount_text(row['predictedDose'])}</b><br>"
+            f"Final applied dose: <b>{amount_text(row['appliedDose'])}</b><br>"
+            f"Validated dose: <b>{amount_text(row['validatedDose'])}</b><br>"
+            f"Dose offset: <b>{offset_str}</b><br>"
+            f"Session: <b>{row['statusLabel']}</b>"
         )

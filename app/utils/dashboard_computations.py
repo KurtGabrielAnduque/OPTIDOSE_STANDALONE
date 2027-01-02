@@ -1,22 +1,34 @@
 import math
+from collections import Counter
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 
 from app.utils.datetime_utils import (
     MANILA_TZ,
     convert_to_manila_time,
     format_date,
     format_datetime,
+    format_session_duration,
     get_current_manila_date,
+)
+from app.utils.dosage_utils import format_amount
+from app.utils.history_utils import (
+    HistoryResult,
+    as_dict,
+    dict_rows,
+    positive_amount,
+    sample_reference,
+    selected_recommendation,
 )
 
 # Re-export the previous names so existing imports continue to work.
 from app.utils.treatment_utils import (
-    TURBIDITY_LIMIT,
-    get_latest_completed_trial,
+    TURBIDITY_LIMIT,  # noqa: F401
+    get_latest_completed_trial,  # noqa: F401
     get_trial_number,
     get_trial_status,
     get_trial_turbidity,
-    normalize_trial_status,
+    normalize_trial_status,  # noqa: F401
     number_or_none,
     turbidity_status,
 )
@@ -67,6 +79,16 @@ def format_signed_number(value: float | None, decimals: int = 2) -> str:
     return f"{prefix}{format_number(value, decimals)}"
 
 
+def format_dose(value: float | None, *, signed: bool = False) -> str:
+    """Use the shared dose precision, retaining zero for differences and offsets."""
+    if value is None or not math.isfinite(value):
+        return "—"
+    if value == 0:
+        return "0.00"
+    sign = "-" if value < 0 else ("+" if signed else "")
+    return sign + format_amount(abs(value), compact=True)
+
+
 def format_measurement(value: float | None, unit: str = "", decimals: int = 2) -> str:
     if value is None or not math.isfinite(value):
         return "—"
@@ -102,71 +124,81 @@ def format_week_range(week_key: str) -> str:
     return f"{format_date(start)} – {format_date(end)}"
 
 
-# --------------------------------------------------
 # Normalization & metric calculations
 # --------------------------------------------------
 
+def _chemical(value) -> str:
+    return str(value or "").strip().upper()
+
 
 def normalize_sessions(data: list[dict] | None) -> list[dict]:
-    if not isinstance(data, list):
-        return []
-
+    """Project saved records into detached chart values without changing History."""
     sessions = []
-    for idx, item in enumerate(data):
-        if not isinstance(item, dict):
-            continue
+    for idx, item in enumerate(dict_rows(data)):
+        validation = as_dict(item.get("validation"))
+        raw = as_dict(item.get("raw_water_quality"))
+        result = HistoryResult.from_record(item)
+        selected = selected_recommendation(item)
+        chemical = _chemical(selected.get("predicted_treatment"))
 
-        validation = item.get("validation") or {}
-        recommendation = item.get("recommendation") or {}
-        raw = item.get("raw_water_quality") or {}
-        trial_data = validation.get("validation_trials") or []
-
-        if not isinstance(trial_data, (list, tuple)):
-            trial_data = []
-        latest_source = get_latest_completed_trial(trial_data)
         latest_trial = None
         trials = []
-        for trial in trial_data:
+        for trial in dict_rows(validation.get("validation_trials")):
             number = get_trial_number(trial)
             if number is None:
                 continue
             status = get_trial_status(trial)
             normalized = {
                 "trialNo": number,
-                "appliedDose": number_or_none(trial.get("applied_dosage")),
+                "appliedDose": positive_amount(trial.get("applied_dosage")),
+                "chemical": _chemical(trial.get("applied_chemical")),
                 "treatedNTU": get_trial_turbidity(trial),
                 "status": status,
                 "completed": status in {"passed", "failed"},
             }
             trials.append(normalized)
-            if trial is latest_source:
+            if trial is result.final_trial:
                 latest_trial = normalized
 
+        # A duplicate completed number is ambiguous. Pending entries never add a retest.
         trials.sort(key=lambda t: t["trialNo"])
-        first_trial = next(
-            (t for t in trials if t["trialNo"] == 1 and t["completed"]),
-            None,
+        counts = Counter(t["trialNo"] for t in trials if t["completed"])
+        completed = {
+            t["trialNo"]: t for t in trials if t["completed"] and counts[t["trialNo"]] == 1
+        }
+        first_trial = completed.get(1)
+        tested_prediction = bool(
+            first_trial
+            and result.predicted_dose is not None
+            and first_trial["appliedDose"] == result.predicted_dose
+            and chemical
+            and first_trial["chemical"] == chemical
+            and selected.get("treatment_supported") is not False
         )
 
-        dt = parse_session_timestamp(validation.get("session_started_at"))
-        sample_id = str(item.get("sample_ref_number") or f"Session {idx + 1}")
-
-        raw_map = {}
-        for param in RAW_PARAMETERS:
-            k = param["key"]
-            val = raw.get("ph") if k == "ph" and "ph" in raw else raw.get("pH" if k == "ph" else k)
-            raw_map[k] = number_or_none(val)
+        start = validation.get("session_started_at")
+        finish = validation.get("finished_session_at")
+        raw_map = {param["key"]: number_or_none(raw.get(param["key"])) for param in RAW_PARAMETERS}
+        raw_map["turbidity"] = result.raw_ntu
+        raw_map["ph"] = number_or_none(raw.get("ph", raw.get("pH")))
 
         sessions.append(
             {
                 "id": item.get("id", idx + 1),
-                "sampleId": sample_id,
-                "dt": dt,
+                "sampleId": sample_reference(item),
+                "dt": parse_session_timestamp(start),
+                "finishLabel": format_datetime(finish),
+                "durationLabel": format_session_duration(start, finish),
+                "statusLabel": result.status_label,
+                "outcomeNote": result.outcome_note,
                 "raw": raw_map,
-                "predictedDose": number_or_none(recommendation.get("predicted_dosage")),
-                "validatedDose": number_or_none(validation.get("final_validated_dosage")),
+                "predictedDose": result.predicted_dose,
+                "validatedDose": result.validated_dose,
                 "trials": trials,
+                "trialCount": len(completed),
+                "retestCount": sum(number > 1 for number in completed),
                 "firstTrial": first_trial,
+                "testedPrediction": tested_prediction,
                 "latestTrial": latest_trial,
             }
         )
@@ -178,7 +210,7 @@ def normalize_sessions(data: list[dict] | None) -> list[dict]:
 def _get_dose_offset(session: dict) -> float | None:
     if session["predictedDose"] is None or session["validatedDose"] is None:
         return None
-    return session["validatedDose"] - session["predictedDose"]
+    return float(Decimal(str(session["validatedDose"])) - Decimal(str(session["predictedDose"])))
 
 
 def _get_turbidity_result(value: float | None) -> dict:
@@ -209,7 +241,11 @@ def _create_session_row(session: dict) -> dict:
         "predictedDose": session["predictedDose"],
         "validatedDose": session["validatedDose"],
         "doseOffset": _get_dose_offset(session),
-        "trialCount": len(session["trials"]),
+        "trialCount": session["trialCount"],
+        "finishLabel": session["finishLabel"],
+        "durationLabel": session["durationLabel"],
+        "statusLabel": session["statusLabel"],
+        "outcomeNote": session["outcomeNote"],
         "result": _get_turbidity_result(treated_ntu),
     }
 
@@ -245,16 +281,21 @@ def calculate_dashboard_metrics(
             "turbidityComplianceRate": percentage(compliant_count, len(treated_values)),
             "averageTreatedTurbidity": average(treated_values),
         },
+        "counts": {
+            "applied": len(applied_doses),
+            "measured": len(treated_values),
+            "passed": compliant_count,
+        },
         "hasTreatedResults": len(treated_values) > 0,
         "trendChart": rows,
         "rawWaterConditions": raw_conditions,
     }
 
     # 2. Model Recommendation Performance
-    first_trials = [s["firstTrial"] for s in sessions if s["firstTrial"] is not None]
-    first_passes = sum(1 for t in first_trials if t["status"] == "passed")
-    dose_offsets = [off for s in sessions if (off := _get_dose_offset(s)) is not None]
-    total_trials = sum(len(s["trials"]) for s in sessions)
+    first_trials = [s["firstTrial"] for s in sessions if s["testedPrediction"]]
+    first_passes = sum(t["status"] == "passed" for t in first_trials)
+    dose_offsets = [r["doseOffset"] for r in rows if r["doseOffset"] is not None]
+    trial_counts = [s["trialCount"] for s in sessions if s["trialCount"]]
 
     turbidity_groups = []
     for group in TURBIDITY_GROUPS:
@@ -262,15 +303,18 @@ def calculate_dashboard_metrics(
             s for s in sessions
             if (t := s["raw"]["turbidity"]) is not None and group["min"] <= t < group["max"]
         ]
-        g_first = [s["firstTrial"] for s in members if s["firstTrial"] is not None]
+        g_first = [s["firstTrial"] for s in members if s["testedPrediction"]]
         g_passes = sum(1 for t in g_first if t["status"] == "passed")
-        g_extra = [sum(1 for t in s["trials"] if t["trialNo"] > 1) for s in members]
+        g_extra = [s["retestCount"] for s in members if s["trialCount"]]
         g_offsets = [off for s in members if (off := _get_dose_offset(s)) is not None]
 
         turbidity_groups.append(
             {
                 "label": group["label"],
                 "sessionCount": len(members),
+                "testedCount": len(g_first),
+                "trialSessionCount": len(g_extra),
+                "pairCount": len(g_offsets),
                 "firstTrialPassRate": percentage(g_passes, len(g_first)),
                 "averageAdditionalTrials": average(g_extra),
                 "averageDoseOffset": average(g_offsets),
@@ -281,7 +325,14 @@ def calculate_dashboard_metrics(
         "kpis": {
             "firstTrialPassRate": percentage(first_passes, len(first_trials)),
             "averageDoseDifference": average([abs(o) for o in dose_offsets]),
-            "averageTrialsPerSession": (total_trials / len(sessions)) if sessions else None,
+            "averageTrialsPerSession": average(trial_counts),
+        },
+        "counts": {
+            "firstPassed": first_passes,
+            "tested": len(first_trials),
+            "pairs": len(dose_offsets),
+            "trials": sum(trial_counts),
+            "trialSessions": len(trial_counts),
         },
         "hasDoseData": any(
             r["predictedDose"] is not None or r["validatedDose"] is not None for r in rows
@@ -310,6 +361,7 @@ def calculate_dashboard_metrics(
 
     weekly = {
         "selectedWeek": week_key,
+        "followLatest": not selected_week,
         "weekLabel": format_week_range(week_key),
         "weekOptions": week_options,
         "rows": weekly_rows,

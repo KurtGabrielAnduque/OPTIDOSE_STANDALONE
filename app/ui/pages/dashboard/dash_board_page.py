@@ -1,27 +1,36 @@
 from pathlib import Path
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QBoxLayout,
     QButtonGroup,
     QFrame,
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QSizePolicy,
     QStackedWidget,
     QVBoxLayout,
+    QWidget,
 )
 
 from app.mock_data.history_data import history_dashboard_data
-from app.ui.pages.dashboard.components.model_performance_view import ModelPerformanceView
+from app.ui.pages.dashboard.components.model_performance_view import (
+    ModelPerformanceView,
+)
 from app.ui.pages.dashboard.components.operations_view import OperationsView
-from app.ui.pages.dashboard.components.weekly_summary_view import WeeklySessionSummaryView
+from app.ui.pages.dashboard.components.weekly_summary_view import (
+    WeeklySessionSummaryView,
+)
 from app.utils.dashboard_computations import calculate_dashboard_metrics
+from app.utils.history_utils import dict_rows
 
 
 class DashBoardPage(QFrame):
     def __init__(self, data: list[dict] | None = None):
         super().__init__()
         self.setObjectName("DashboardFrame")
-        self._data: list[dict] = list(data) if data is not None else list(history_dashboard_data)
+        self._data = dict_rows(history_dashboard_data if data is None else data)
         self._selected_week: str | None = None
 
         self._load_style()
@@ -39,7 +48,12 @@ class DashBoardPage(QFrame):
         root.setSpacing(10)
 
         # 1. Header + Segmented View Switcher
-        top_row = QHBoxLayout()
+        # Let the header reflow before Qt applies the full tab labels as a minimum width.
+        header = QWidget()
+        header.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self._wide_minimum = None
+        top_row = self._top_row = QHBoxLayout(header)
+        top_row.setContentsMargins(0, 0, 0, 0)
         top_row.setSpacing(12)
 
         header_col = QVBoxLayout()
@@ -48,13 +62,14 @@ class DashBoardPage(QFrame):
         eyebrow.setObjectName("HeaderEyebrow")
         title = QLabel("Dashboard & Analytics")
         title.setObjectName("HeaderTitle")
-        subtitle = QLabel("Treatment performance, ML model reliability, and weekly validation activity.")
+        subtitle = QLabel("Treatment results and selected dose predictions")
+        subtitle.setWordWrap(True)
         subtitle.setObjectName("HeaderSubtitle")
         header_col.addWidget(eyebrow)
         header_col.addWidget(title)
         header_col.addWidget(subtitle)
         top_row.addLayout(header_col)
-        top_row.addStretch()
+        top_row.setStretch(0, 1)
 
         # Segmented Sub-Navigation Pill
         seg_bar = QFrame()
@@ -66,7 +81,7 @@ class DashBoardPage(QFrame):
         self.tab_group = QButtonGroup(self)
         self.tab_group.setExclusive(True)
 
-        tab_labels = ["Operations & Quality", "Model Performance", "Weekly Summary"]
+        tab_labels = ["Operations && Quality", "Model Performance", "Weekly Summary"]
         for idx, label in enumerate(tab_labels):
             btn = QPushButton(label)
             btn.setObjectName("SegmentTabBtn")
@@ -80,7 +95,7 @@ class DashBoardPage(QFrame):
 
         self.tab_group.idClicked.connect(self._on_tab_changed)
         top_row.addWidget(seg_bar, alignment=Qt.AlignmentFlag.AlignBottom)
-        root.addLayout(top_row)
+        root.addWidget(header)
 
         divider = QFrame()
         divider.setObjectName("HairlineDivider")
@@ -100,20 +115,37 @@ class DashBoardPage(QFrame):
 
         root.addWidget(self.stack, stretch=1)
 
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if self._wide_minimum is None:
+            self._wide_minimum = max(730, self._top_row.minimumSize().width() + 52)
+        compact = self.width() < self._wide_minimum
+        self._top_row.setDirection(
+            QBoxLayout.Direction.TopToBottom if compact else QBoxLayout.Direction.LeftToRight
+        )
+        self._top_row.setSpacing(5 if compact else 12)
+        labels = (
+            ("Operations", "Model", "Weekly") if compact
+            else ("Operations && Quality", "Model Performance", "Weekly Summary")
+        )
+        for index, label in enumerate(labels):
+            self.tab_group.button(index).setText(label)
+
     def _on_tab_changed(self, index: int) -> None:
         self.stack.setCurrentIndex(index)
 
     def _on_week_changed(self, week_key: str) -> None:
-        self._selected_week = week_key
-        self.refresh_dashboard()
+        # Only the operator can pin a week. An empty key resumes automatic selection.
+        self._selected_week = week_key or None
+        metrics = calculate_dashboard_metrics(self._data, self._selected_week)
+        self.weekly_view.update_summary(metrics["weekly"])
 
     def set_data(self, data: list[dict]) -> None:
-        self._data = list(data)
+        self._data = dict_rows(data)
         self.refresh_dashboard()
 
     def refresh_dashboard(self) -> None:
         metrics = calculate_dashboard_metrics(self._data, self._selected_week)
-        self._selected_week = metrics["weekly"]["selectedWeek"]
         self.operations_view.update_metrics(metrics["operations"])
         self.model_view.update_metrics(metrics["model"])
         self.weekly_view.update_summary(metrics["weekly"])
